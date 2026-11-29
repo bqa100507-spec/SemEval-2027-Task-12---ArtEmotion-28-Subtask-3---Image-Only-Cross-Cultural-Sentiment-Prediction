@@ -2,6 +2,12 @@
 
 Status: **prepared, not run.** Owner approval 2026-11-28 covers implementation, tests and packaging only. The owner runs the Kaggle smoke first, then the full Run All. The analysis side runs the Linux preflight on the exact upload ZIP before any upload.
 
+**Patch 2 (2026-11-29):** the patch-1 Kaggle smoke stopped in Setup after about 4 minutes, before any GPU work. `run_exp040.Backend` subclassed `r38.SubprocessBackend`, but its `runtime` called `r39.Backend.runtime(self)`, whose zero-argument `super()` needs an `r39.Backend` instance (`TypeError: super(type, obj)`). The mock-backend tests and `cpu-validate` never ran the real entrypoint's Setup. Fixes:
+- `Backend.runtime` now calls its own `super().runtime()` and adds the GPU count. No other unbound cross-class calls remain in the EXP-040 code.
+- New checklist item 11, the entrypoint dry run, catches this class of bug.
+
+Nothing scientific changes.
+
 **Patch 1 (2026-11-28, owner decision):** two-GPU fold parallelism and a vision-tower cache. Both are efficiency changes only. The model, data, seeds, schedule, selection rule and gate are unchanged. The patch-1 overlay replaces the first one (`c386ad41…`, superseded and never uploaded).
 
 ## What runs
@@ -80,14 +86,16 @@ Evidence:
 | Dataset | File | SHA-256 |
 | --- | --- | --- |
 | Existing base (exempt) | `exp037_inputs.zip` | `eaf16b9301cb131fbdf61a1b86fb191d3617b2141e39398f0c3b12bcf57ffce2` (manifest `026720f4…`) |
-| New overlay (patch 1) | `runs/exp040/handoff/exp040_inputs.zip`, 53,578,707 bytes, 243 files | `4f316e9da2bd5bec35c7f63f5c8446bda78456584b91d5a1110715f01ec3a497` |
-| Overlay manifest | `exp040_manifest.json` | `c5d2834019fae58444d9c67d9457249589737dc3ad52126ab513ee3ae84a934f` |
+| New overlay (patch 2) | `runs/exp040/handoff/exp040_inputs.zip`, 53,585,215 bytes, 244 files | `67da6ed0414d956c57cbbb26fda1f769ce6bdaa4d916f7fb050ee162a8a4e575` |
+| Overlay manifest | `exp040_manifest.json` | `aeb95714aed330c5b3e421e7546f984c428c65fa39adc792cc3cb2ad1690b10e` |
 
-The worker source is `53d2c52`, and the notebook is `notebooks/EXP040_Kaggle.ipynb`.
+The worker source is `8dcfabd`, and the notebook is `notebooks/EXP040_Kaggle.ipynb`.
 
-Two earlier overlays are superseded and were never uploaded:
+Four earlier overlays are superseded:
 - the first overlay (`c386ad41…`, manifest `e811330d…`, source `e7b9d43`), kept in `runs/exp040/handoff_c386ad4_superseded/`;
-- an intermediate patch-1 build (`9e29c366…`, source `753771d`), kept in `runs/exp040/handoff_9e29c36_superseded/`. It was replaced before validation because its cache memory check multiplied the full-refit cache by the GPU count. The carried input members are identical; only `runtime/` changed.
+- an intermediate patch-1 build (`9e29c366…`, source `753771d`), kept in `runs/exp040/handoff_9e29c36_superseded/`. It was replaced before validation because its cache memory check multiplied the full-refit cache by the GPU count.
+- the patch-1 overlay (`4f316e9d…`, source `53d2c52`), uploaded by the owner; its smoke stopped in Setup (patch 2). It is kept in `runs/exp040/handoff_4f316e9_superseded/`.
+- a first patch-2 build (`98dc1c1d…`, source `b4abb5b`), never uploaded, kept in `runs/exp040/handoff_98dc1c1_superseded/`. It was replaced after the dry-run test lost one fake-child record to concurrent appends on Windows (a harness race, not a worker bug). The carried input members are identical; only `runtime/` changed.
 
 The overlay carries every input member of the exact EXP-039 overlay (`4e918a8c…`):
 - references and P2 folds;
@@ -124,6 +132,7 @@ The 8B audit files and the old runtime are dropped. Archive-like members are sto
 | 8 CPU key audit | E3 checkpoint names vs `Qwen3VLForConditionalGeneration` on meta: PASS (receipt below) |
 | 9 Real-hardware smoke + `SMOKE_ONLY` | RTX 4060 receipts below (first smoke and patch 1, one GPU); the two-GPU path runs first in the Kaggle `SMOKE_ONLY` |
 | 10 Rerun only with value | stated in the report template; no automatic rerun |
+| 11 Entrypoint dry run | `run_exp040.py run --entrypoint-dry-run` (real entrypoint and Backend, process boundary stubbed) in tests, in the Windows preflight of both layouts and in `linux_preflight.py`; it reproduces the patch-1 Setup failure; EXP-038/039 regression dry runs reach their first GPU child |
 
 ## RTX 4060 smoke (checklist item 9, 2026-11-28)
 
@@ -218,12 +227,13 @@ The two-session resume stays a documented fallback; it is not implemented (see t
 
 ## Windows cpu-validate (both layouts)
 
-`scripts/linux_preflight.py --experiment exp040 --allow-non-linux` ran `cpu-validate` on Windows 11 from the patch-1 overlay's own runtime (`53d2c52`), using the notebook's `locate` code and transformers 4.57.6 for the meta-device key audit. It ran in two layouts: the intact ZIP and a simulated recursive Kaggle expansion.
+`scripts/linux_preflight.py --experiment exp040 --allow-non-linux` ran `cpu-validate` on Windows 11 from the patch-2 overlay's own runtime (`8dcfabd`), using the notebook's `locate` code and transformers 4.57.6 for the meta-device key audit. It ran in two layouts: the intact ZIP and a simulated recursive Kaggle expansion.
 
 **Both layouts PASS** with identical results:
 - **Replay:** all 46 R0/C2 tolerance checks pass. The worst cross-platform difference is 0.40 of its threshold; the checks are not bit-exact, as expected between Windows and the Linux-built references.
 - **Key audit (E3):** PASS. The checkpoint has 625 names and the class has 626; the only difference is the tied `lm_head.weight`.
 - **CPU head check:** the ridge-initialized linear head reproduces the frozen ridge on fold 1's 2,764 held-out pairs within 1.06e-7.
+- **Entrypoint dry run (checklist item 11):** PASS in both layouts. The real `run --smoke` entrypoint and `Backend` went through Setup → Validate → Smoke → Benchmark on the real overlay. Validate was PASS for every check, with the replays skipped in smoke mode. Real child subprocesses ran step 0 on GPU 0, then one smoke and one benchmark child on each of GPU 0 and GPU 1. Only `nvidia-smi`, the snapshot fetch, the package probe and the child bodies were stubbed.
 
 Receipt: `runs/exp040/handoff/windows_cpu_validate.json`. The Linux preflight (checklist item 4) remains for the analysis side.
 
