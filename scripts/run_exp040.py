@@ -959,8 +959,13 @@ def run_pipeline(ctx, backend, smoke=False):
 # GPU backend and child.
 
 class Backend(r38.SubprocessBackend):
+    """The EXP-040 GPU backend. It inherits only from ``r38.SubprocessBackend``; nothing here calls another
+    class's methods unbound (patch 2: ``r39.Backend.runtime(self)`` broke Setup on Kaggle)."""
+
     def runtime(self):
-        return r39.Backend.runtime(self)
+        result = super().runtime()
+        probe = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=True)
+        return result | {"gpu_count": len([line for line in probe.stdout.splitlines() if line.startswith("GPU ")])}
 
     def fetch(self, arm):
         from st3.exp038_gpu import fetch_snapshot
@@ -1058,9 +1063,15 @@ def run_child(arguments, deadline, ctx, env=None, label="gpu0", registry=None, e
 
 
 def gpu_e3l(args):
+    body = json.loads(args.request.read_text(encoding="utf-8"))
+    import entrypoint_dry_run as dry
+
+    settings = dry.child_settings()
+    if settings is not None:  # Set only by the entrypoint dry run (checklist item 11); never by the launcher.
+        dry.fake_e3l_child(body, settings)
+        return
     from st3 import exp040_gpu as gpu
 
-    body = json.loads(args.request.read_text(encoding="utf-8"))
     try:
         gpu.run_request(body, log=lambda message: print(f"[{time.strftime('%H:%M:%S')}] {message}", flush=True))
     except gpu.TrainingTimeout:
@@ -1126,7 +1137,8 @@ def learning_curve(args):
     print(json.dumps(result["slope"], indent=1))
 
 
-def run(args):
+def build_run(args):
+    """The ``run`` entrypoint's context and real Backend (shared with the entrypoint dry run)."""
     clock = Clock(args.started, args.hours, configs()[0]["budget"]["persistence_reserve_seconds"])
     snapshots = {"E3": args.e3_snapshot} if args.e3_snapshot else {}
     ctx = Context(base=args.base, overlay=args.overlay, root=args.output / "exp040_run", output=args.output,
@@ -1136,7 +1148,78 @@ def run(args):
         if any(ctx.root.iterdir()):
             raise ValueError("Resume needs a fresh /kaggle/working/exp040_run")
         restore(args.resume, ctx.root, args.overlay_sha)
-    run_pipeline(ctx, Backend(ctx), smoke=args.smoke)
+    return ctx, Backend(ctx)
+
+
+def run(args):
+    if args.entrypoint_dry_run:
+        return entrypoint_dry_run(args)
+    ctx, backend = build_run(args)
+    run_pipeline(ctx, backend, smoke=args.smoke)
+
+
+def entrypoint_dry_run(args):
+    """Checklist item 11: the real ``run --smoke`` entrypoint with the real Backend through Setup -> Validate ->
+    smoke report -> Benchmark, stubbing only nvidia-smi, the snapshot fetch, the package probe and the GPU
+    child bodies (still real subprocesses). Raises on any failure; writes entrypoint_dry_run.json."""
+    import entrypoint_dry_run as dry
+
+    output = args.output
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("--output must be empty for the entrypoint dry run")
+    output.mkdir(parents=True, exist_ok=True)
+    tick = time.time()
+    # The launcher's step: decode the .b64 members of the mounted overlay and re-verify them.
+    overlay = restore_overlay(args.overlay, args.overlay_sha, args.base_sha, output / "tmp_overlay_restored",
+                              manifest_name=MANIFEST)
+    args = argparse.Namespace(**(vars(args) | {"overlay": overlay, "smoke": True, "started": time.time()}))
+    ctx, backend = build_run(args)
+    e3 = base_features(ctx)["E3"]
+    np.savez(output / "tmp_dry_run_e3.npz", paintings=np.asarray(e3.index, dtype=str),
+             values=e3.to_numpy(dtype=np.float32))
+    calls_file = output / "tmp_dry_run_child_calls.jsonl"
+    record = []
+    child = {"e3": str(output / "tmp_dry_run_e3.npz"), "calls": str(calls_file)}
+    with dry.process_boundary(output, dry.audited_keys(overlay, ctx.config["arms"]), record, child=child):
+        smoke = run_pipeline(ctx, backend, smoke=True)
+        validate = read(ctx.root / "validate_smoke.json")
+        status = read(ctx.root / "status.json")  # the smoke pipeline's final state, before Benchmark
+        budget = stage_benchmark(ctx, backend, r38.Status(ctx), validate)
+    calls = [json.loads(line) for line in calls_file.read_text(encoding="utf-8").splitlines()]
+    placements = sorted((c["mode"], c["visible_devices"]) for c in calls)
+    expected = sorted([("step0", "0")] + [("smoke", str(g)) for g in validate["gpus"]] * 2)
+    problems = []
+    if status["state"] != "SMOKE_COMPLETE" or status["completed_stages"] != list(SMOKE_STAGES):
+        problems.append(f"smoke pipeline state {status['state']} {status.get('completed_stages')}")
+    if placements != expected:
+        problems.append(f"GPU child placements {placements} != {expected}")
+    bad = {k: v["status"] for k, v in validate.items() if isinstance(v, dict) and "status" in v
+           and v["status"] not in {"PASS"} and v.get("result", {}).get("status") != "SKIPPED_SMOKE"}
+    if bad:
+        problems.append(f"Validate not PASS: {bad}")
+    if not (output / "exp040_smoke.json").is_file() or list(output.glob("*submission*.zip")):
+        problems.append("smoke report missing or a submission was written")
+    receipt = {"status": "FAIL" if problems else "PASS", "problems": problems, "seconds": time.time() - tick,
+               "entrypoint": "run_exp040.py run --smoke (build_run -> run_pipeline) + stage_benchmark",
+               "backend_class": f"{type(backend).__module__}.{type(backend).__qualname__}",
+               "backend_mro": [c.__qualname__ for c in type(backend).__mro__],
+               "stages_completed": status["completed_stages"] + ["Benchmark"],
+               "validate": {k: v.get("status") for k, v in validate.items() if isinstance(v, dict) and "status" in v},
+               "vision_cache": validate["vision_cache"], "gpus": validate["gpus"], "child_calls": calls,
+               "forecast": {k: budget[k] for k in ("planned_seconds", "serial_planned_seconds", "fits", "gpus")},
+               "smoke_forecast_fits_session": smoke["forecast"]["fits_session"],
+               "stubs": sorted({r["stub"] for r in record}), "stub_calls": len(record),
+               "stubbed_only": ["nvidia-smi (subprocess.run)", "st3.exp038_gpu.fetch_snapshot",
+                                "importlib.metadata.version for Kaggle-lock packages",
+                                "GPU child bodies (real subprocesses via run_child)"],
+               "overlay_manifest_sha256": args.overlay_sha, "base_manifest_sha256": args.base_sha,
+               "platform": r38.platform_receipt(ctx)}
+    write(output / "entrypoint_dry_run.json", receipt)
+    print(json.dumps({k: receipt[k] for k in ("status", "problems", "backend_class", "stages_completed", "gpus")},
+                     indent=1))
+    if problems:
+        raise RuntimeError(f"Entrypoint dry run failed: {problems}")
+    return receipt
 
 
 def main():
@@ -1153,6 +1236,9 @@ def main():
     p.add_argument("--resume", type=Path)
     p.add_argument("--e3-snapshot", type=Path)
     p.add_argument("--smoke", action="store_true", help="SMOKE_ONLY: no training run, no submission")
+    p.add_argument("--entrypoint-dry-run", action="store_true",
+                   help="Checklist item 11: the real run --smoke entrypoint with stubbed process boundary; "
+                        "--overlay is the mounted (unrestored) overlay")
     g = sub.add_parser("gpu-e3l")
     g.add_argument("--request", type=Path, required=True)
     args = parser.parse_args()

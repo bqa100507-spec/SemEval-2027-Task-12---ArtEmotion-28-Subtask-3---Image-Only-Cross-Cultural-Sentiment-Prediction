@@ -604,6 +604,81 @@ def test_vision_cache_on_a_tiny_qwen3_vl():
     assert torch.equal(got, expected)
 
 
+# Entrypoint dry run (checklist item 11): the real run entrypoint and Backend, process boundary stubbed.
+
+def dry_args(built, output, **extra):
+    import argparse
+
+    return argparse.Namespace(**({"base": built["base"], "overlay": built["mounted"], "output": output,
+                                  "base_sha": built["base_sha"], "overlay_sha": built["overlay_sha"],
+                                  "started": time.time(), "hours": 10.5, "resume": None, "e3_snapshot": None,
+                                  "smoke": False, "entrypoint_dry_run": True} | extra))
+
+
+def fixture_configs(built):
+    return lambda: (built["config"], built["track1"], built["neighborhood"])
+
+
+def test_entrypoint_dry_run_passes_with_the_real_backend(built, tmp_path):
+    import run_exp040
+
+    with mock.patch.object(run_exp040, "configs", fixture_configs(built)):
+        receipt = run_exp040.run(dry_args(built, tmp_path / "dry"))
+    assert receipt["status"] == "PASS" and receipt["backend_class"] == "run_exp040.Backend"
+    assert receipt["stages_completed"] == ["Setup", "Validate", "Smoke", "Benchmark"]
+    assert sorted((c["mode"], c["visible_devices"]) for c in receipt["child_calls"]) == \
+        [("smoke", "0"), ("smoke", "0"), ("smoke", "1"), ("smoke", "1"), ("step0", "0")]
+    assert len({c["pid"] for c in receipt["child_calls"]}) == 5  # every GPU child was a real subprocess
+    assert set(receipt["stubs"]) == {"nvidia-smi", "fetch_snapshot", "package_version"}
+    assert receipt["gpus"] == [0, 1] and receipt["vision_cache"]["enabled"] and receipt["forecast"]["gpus"] == [0, 1]
+    log = (tmp_path / "dry/exp040_run/gpu_children.log").read_text(encoding="utf-8")
+    assert "[gpu1] [dry-run child] mode smoke on CUDA_VISIBLE_DEVICES=1" in log
+
+
+def test_entrypoint_dry_run_fails_on_the_patch1_backend_bug(built, tmp_path):
+    import run_exp039
+    import run_exp040
+
+    def unbound(self):  # the patch-1 code: an unbound call into another class's zero-argument super()
+        return run_exp039.Backend.runtime(self)
+
+    with mock.patch.object(run_exp040, "configs", fixture_configs(built)), \
+            mock.patch.object(run_exp040.Backend, "runtime", unbound), \
+            pytest.raises(TypeError, match="super"):
+        run_exp040.run(dry_args(built, tmp_path / "dry"))
+    status = read(tmp_path / "dry/exp040_run/status.json")
+    assert status["stage"] == "Setup" and status["state"] == "FAILED" and not status["completed_stages"]
+
+
+def test_entrypoint_dry_run_regression_for_exp038_and_exp039(tmp_path):
+    """The EXP-038/039 entrypoints with their real Backends reach their first GPU child (stopped there)."""
+    import argparse
+
+    import entrypoint_dry_run as dry
+    import exp038_fixture as fx38
+    import run_exp038
+    import run_exp039
+
+    built39 = fx39.build(tmp_path / "x39")
+    built38 = fx38.build(tmp_path / "x38")
+    cases = (("exp038", run_exp038, built38, {"e1_snapshot": None, "e2_snapshot": None, "e3_snapshot": None}),
+             ("exp039", run_exp039, built39, {"e3_snapshot": None, "e5_snapshot": None}))
+    for name, module, b, snaps in cases:
+        output = tmp_path / f"dry_{name}"
+        args = argparse.Namespace(base=b["base"], overlay=b["overlay"], output=output, base_sha=b["base_sha"],
+                                  overlay_sha=b["overlay_sha"], started=time.time(), hours=10.5, resume=None, **snaps)
+        record = []
+        with mock.patch.object(module, "configs", lambda b=b: (b["config"], b["track1"], b["neighborhood"])), \
+                dry.process_boundary(output, dry.audited_keys(b["overlay"], b["config"]["arms"]), record,
+                                     stop_at_child=run_exp038), pytest.raises(dry.DryRunStop):
+            module.run(args)
+        status = read(output / f"{name}_run/status.json")
+        assert status["completed_stages"] == ["Setup", "Validate"], (name, status)
+        assert [r["args"][0] for r in record if r["stub"] == "gpu_child_stop"] == ["gpu-bench"], name
+        stubs = {r["stub"] for r in record}
+        assert {"nvidia-smi", "package_version", "gpu_child_stop"} <= stubs, (name, stubs)
+
+
 def test_fit_and_predict_refuses_overlap(built, tmp_path):
     import run_exp040
 
