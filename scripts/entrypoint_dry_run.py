@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -169,9 +170,11 @@ def fake_e3l_child(body, settings):
     folder.mkdir(parents=True, exist_ok=True)
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     print(f"[dry-run child] mode {body['mode']} on CUDA_VISIBLE_DEVICES={visible}", flush=True)
-    with open(settings["calls"], "a", encoding="utf-8") as stream:
-        stream.write(json.dumps({"mode": body["mode"], "visible_devices": visible,
-                                 "fold": body["identity"].get("fold"), "pid": os.getpid()}) + "\n")
+    calls = Path(settings["calls"])  # one file per child: concurrent appends to one file can be lost on Windows
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"mode": body["mode"], "visible_devices": visible, "fold": body["identity"].get("fold"),
+         "pid": os.getpid()}), encoding="utf-8")
     if visible is None or "," in visible:
         raise RuntimeError("E3L child must see exactly one GPU")
     fields = dict(np.load(body["head"], allow_pickle=False))

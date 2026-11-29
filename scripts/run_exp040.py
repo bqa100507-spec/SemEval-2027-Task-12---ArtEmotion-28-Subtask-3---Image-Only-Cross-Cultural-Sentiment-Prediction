@@ -1177,15 +1177,15 @@ def entrypoint_dry_run(args):
     e3 = base_features(ctx)["E3"]
     np.savez(output / "tmp_dry_run_e3.npz", paintings=np.asarray(e3.index, dtype=str),
              values=e3.to_numpy(dtype=np.float32))
-    calls_file = output / "tmp_dry_run_child_calls.jsonl"
+    calls_dir = output / "tmp_dry_run_child_calls"
     record = []
-    child = {"e3": str(output / "tmp_dry_run_e3.npz"), "calls": str(calls_file)}
+    child = {"e3": str(output / "tmp_dry_run_e3.npz"), "calls": str(calls_dir)}
     with dry.process_boundary(output, dry.audited_keys(overlay, ctx.config["arms"]), record, child=child):
         smoke = run_pipeline(ctx, backend, smoke=True)
         validate = read(ctx.root / "validate_smoke.json")
         status = read(ctx.root / "status.json")  # the smoke pipeline's final state, before Benchmark
         budget = stage_benchmark(ctx, backend, r38.Status(ctx), validate)
-    calls = [json.loads(line) for line in calls_file.read_text(encoding="utf-8").splitlines()]
+    calls = [read(path) for path in sorted(calls_dir.glob("*.json"))]
     placements = sorted((c["mode"], c["visible_devices"]) for c in calls)
     expected = sorted([("step0", "0")] + [("smoke", str(g)) for g in validate["gpus"]] * 2)
     problems = []
