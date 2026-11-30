@@ -2,7 +2,9 @@
 """Linux CPU preflight of an exact Kaggle upload ZIP before handoff (workflow-standard pre-upload checklist).
 
 Mounts the overlay ZIP twice, as an intact archive and as a simulated recursive Kaggle expansion, locates
-each with the notebook's own ``locate`` cell, and runs ``cpu-validate`` from the runtime inside the ZIP.
+each with the notebook's own ``locate`` cell, and runs ``cpu-validate`` from the runtime inside the ZIP. For
+workers that support it (EXP-040 onward) it also runs the entrypoint dry run (checklist item 11): the real
+``run --smoke`` entrypoint with the real Backend and only the process boundary stubbed.
 Writes one receipt with the platform, the tolerance checks and both layouts. Run it on Linux, normally via
 ``scripts/linux_preflight.sh`` (pinned ``python:3.12.10`` image and the CPU lock).
 """
@@ -23,7 +25,9 @@ ARCHIVE_SUFFIXES = (".zip", ".tar", ".gz", ".tgz", ".7z", ".bz2", ".xz", ".whl")
 EXPERIMENTS = {"exp038": {"manifest": "exp038_manifest.json", "zip": "exp038_inputs.zip", "prefix": "exp038_inputs",
                           "worker": "run_exp038.py", "notebook": "build_exp038_notebook"},
                "exp039": {"manifest": "exp039_manifest.json", "zip": "exp039_inputs.zip", "prefix": "exp039_inputs",
-                          "worker": "run_exp039.py", "notebook": "build_exp039_notebook"}}
+                          "worker": "run_exp039.py", "notebook": "build_exp039_notebook"},
+               "exp040": {"manifest": "exp040_manifest.json", "zip": "exp040_inputs.zip", "prefix": "exp040_inputs",
+                          "worker": "run_exp040.py", "notebook": "build_exp040_notebook", "dry_run": True}}
 
 
 def sha(path):
@@ -115,7 +119,25 @@ def validate(root, base, handoff, output, experiment="exp038"):
             "platform": receipt["platform"], "pooled": receipt["r0_p2"]["pooled"]}
 
 
-def main(argv=None, run_validate=validate):
+def dry_run(root, base, handoff, output, experiment):
+    """Checklist item 11 from the runtime inside the ZIP: ``run --smoke --entrypoint-dry-run``."""
+    import time
+
+    worker = EXPERIMENTS[experiment]["worker"]
+    command = [sys.executable, str(root / "runtime/scripts" / worker), "run", "--entrypoint-dry-run", "--base",
+               str(base), "--overlay", str(root), "--output", str(output), "--base-sha",
+               handoff["base_manifest_sha256"], "--overlay-sha", handoff["manifest_sha256"], "--started",
+               str(time.time())]
+    result = subprocess.run(command, capture_output=True, text=True)
+    receipt = output / "entrypoint_dry_run.json"
+    if result.returncode or not receipt.is_file():
+        return {"status": "FAILED", "error": (result.stdout + result.stderr)[-6000:]}
+    found = json.loads(receipt.read_text(encoding="utf-8"))
+    return {k: found[k] for k in ("status", "problems", "backend_class", "stages_completed", "gpus", "stubs",
+                                  "child_calls", "forecast")}
+
+
+def main(argv=None, run_validate=validate, run_dry=dry_run):
     args, handoff = parse(argv)
     args.work.mkdir(parents=True, exist_ok=True)
     base = base_root(args.base, args.work)
@@ -134,6 +156,11 @@ def main(argv=None, run_validate=validate):
         output = args.work / f"{name}_validate"
         out["layouts"][name] = (run_validate(root, base, handoff, output) if args.experiment == "exp038"
                                 else run_validate(root, base, handoff, output, args.experiment))
+        if names.get("dry_run"):
+            dry = run_dry(root, base, handoff, args.work / f"{name}_dry_run", args.experiment)
+            out["layouts"][name]["entrypoint_dry_run"] = dry
+            if dry["status"] != "PASS":
+                out["layouts"][name]["status"] = "FAILED"
     out["status"] = "PASS" if all(v["status"] == "PASS" for v in out["layouts"].values()) else "FAILED"
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     args.receipt.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")

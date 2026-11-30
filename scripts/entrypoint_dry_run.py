@@ -1,0 +1,230 @@
+"""Entrypoint dry run (pre-upload checklist item 11).
+
+Runs a worker's real ``run`` entrypoint with its real ``Backend`` class and stubs only the process boundary:
+
+- ``nvidia-smi`` (``subprocess.run``): recorded output for two Tesla T4s;
+- the pinned-snapshot fetch (``st3.exp038_gpu.fetch_snapshot``): a local stand-in directory whose shard index
+  lists the audited checkpoint names, so the key-audit cross-check still runs;
+- the installed-package probe (``importlib.metadata.version``): the versions pinned in the Kaggle locks that the
+  launcher installs, since the preflight host's packages are not Kaggle's (anything not pinned is real);
+- GPU children. EXP-040's child is still launched as a real subprocess through the worker's own ``run_child``
+  and relay; only its body is replaced by recorded fake outputs (``fake_e3l_child``). The EXP-038/039 children
+  are not faked: the dry run stops with ``DryRunStop`` at their first GPU child, after Setup and every CPU step
+  before it.
+
+Everything else (Context, Setup, Validate, Benchmark, forecast, sealing, the smoke report) is the real code.
+"""
+
+import contextlib
+import importlib.metadata
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _path in (ROOT / "src", ROOT / "scripts"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+LOCKS = ("requirements-exp035-kaggle.lock.txt", "requirements-exp036-kaggle.txt", "requirements-exp038-kaggle.txt")
+CHILD_ENV = "ST3_ENTRYPOINT_DRY_RUN_CHILD"
+GPUS = [("Tesla T4", "GPU-dryrun-0000"), ("Tesla T4", "GPU-dryrun-0001")]
+
+
+class DryRunStop(BaseException):
+    """The first GPU child of a worker whose children are not faked; carries the child arguments."""
+
+
+def normalized(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pinned_packages(root=ROOT):
+    pins = {}
+    for lock in LOCKS:
+        path = Path(root) / lock
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^\s*([A-Za-z0-9_.\-]+)\s*==\s*([^\s;#\\]+)", line)
+            if match:
+                pins[normalized(match.group(1))] = match.group(2)
+    return pins
+
+
+def nvidia_smi(command):
+    """Recorded nvidia-smi answers for the queries the workers make."""
+    args = " ".join(map(str, command[1:]))
+    if args == "-L":
+        out = "".join(f"GPU {i}: {name} (UUID: {uuid})\n" for i, (name, uuid) in enumerate(GPUS))
+    elif "--query-gpu=index" in args:
+        out = "".join(f"{i}\n" for i in range(len(GPUS)))
+    elif "--query-gpu=name,memory.total" in args:
+        out = "name, memory.total [MiB], driver_version\n" + "".join(f"{n}, 15360 MiB, 580.178.04\n" for n, _ in GPUS)
+    elif "--query-gpu=name" in args:
+        out = "".join(f"{name}\n" for name, _ in GPUS)
+    else:
+        raise ValueError(f"Unrecorded nvidia-smi query: {args}")
+    return subprocess.CompletedProcess(list(command), 0, stdout=out, stderr="")
+
+
+def audited_keys(overlay, arms):
+    """Model id -> audited checkpoint names, for every arm whose key-audit file the overlay carries."""
+    out = {}
+    for arm, spec in arms.items():
+        path = Path(overlay) / "keys" / f"{arm}_checkpoint_keys.json"
+        if path.is_file():
+            out[spec["model"]] = json.loads(path.read_text(encoding="utf-8"))
+    return out
+
+
+def fake_snapshot(work, spec, keys):
+    """A stand-in snapshot directory whose shard index lists the audited names (empty when none are audited)."""
+    folder = Path(work) / "dry_run_snapshots" / re.sub(r"\W+", "_", spec["model"])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model.safetensors.index.json").write_text(
+        json.dumps({"metadata": {"dry_run": True}, "weight_map": {k: "model.safetensors" for k in keys}}),
+        encoding="utf-8")
+    return folder
+
+
+@contextlib.contextmanager
+def process_boundary(work, keys, record, child=None, stop_at_child=None):
+    """Patch the process boundary for the duration of the dry run; ``record`` collects every stubbed call.
+
+    ``keys`` maps model id -> audited names (``audited_keys``). ``child`` is a dict written to the environment of real GPU children (EXP-040); ``stop_at_child`` is a worker
+    module whose ``run_child`` raises ``DryRunStop`` instead of launching (EXP-038/039).
+    """
+    from unittest import mock
+
+    from st3 import exp038_gpu
+
+    real_run, real_version = subprocess.run, importlib.metadata.version
+    pins = pinned_packages()
+
+    def run(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and command and Path(str(command[0])).name == "nvidia-smi":
+            record.append({"stub": "nvidia-smi", "args": list(map(str, command[1:]))})
+            return nvidia_smi(command)
+        return real_run(command, *args, **kwargs)
+
+    def version(name):
+        key = normalized(name)
+        if key in pins:
+            record.append({"stub": "package_version", "package": name, "version": pins[key]})
+            return pins[key]
+        return real_version(name)
+
+    def fetch(spec, local=None):
+        record.append({"stub": "fetch_snapshot", "model": spec["model"], "revision": spec["revision"]})
+        return fake_snapshot(work, spec, keys.get(spec["model"], [])), {"model": spec["model"], "revision": spec["revision"],
+                                                    "files": {}, "dry_run": True}
+
+    def stop(arguments, *args, **kwargs):
+        record.append({"stub": "gpu_child_stop", "args": list(map(str, arguments))})
+        raise DryRunStop(list(map(str, arguments)))
+
+    patches = [mock.patch.object(subprocess, "run", run), mock.patch.object(importlib.metadata, "version", version),
+               mock.patch.object(exp038_gpu, "fetch_snapshot", fetch)]
+    if stop_at_child is not None:
+        patches.append(mock.patch.object(stop_at_child, "run_child", stop))
+    previous = os.environ.get(CHILD_ENV)
+    if child is not None:
+        os.environ[CHILD_ENV] = json.dumps(child)
+    try:
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            yield record
+    finally:
+        if child is not None:
+            if previous is None:
+                os.environ.pop(CHILD_ENV, None)
+            else:
+                os.environ[CHILD_ENV] = previous
+
+
+# EXP-040's GPU child body: recorded fake outputs written exactly where the real child writes them.
+
+RECORDED_SMOKE = {  # RTX 4060 patch-1 receipt (runs/exp040/local_smoke_v2/receipt.json), recorded as fake output
+    "load_seconds": 26.9, "warm_seconds_per_optimizer_step": 21.81, "seconds_per_optimizer_step": 21.9,
+    "revisit_seconds_per_optimizer_step": 18.62, "inner_paintings_per_second": 2.52,
+    "revisit_inner_paintings_per_second": 4.02, "peak_memory": {"allocated_bytes": 4516754432,
+                                                               "reserved_bytes": 4573888512,
+                                                               "total_bytes": 15828320256}}
+
+
+def fake_e3l_child(body, settings):
+    import numpy as np
+    import pandas as pd
+
+    from st3 import exp040 as plan
+    from st3.competition_ridge import Head
+    from st3.exp036_io import write
+
+    folder = Path(body["folder"])
+    folder.mkdir(parents=True, exist_ok=True)
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    print(f"[dry-run child] mode {body['mode']} on CUDA_VISIBLE_DEVICES={visible}", flush=True)
+    calls = Path(settings["calls"])  # one file per child: concurrent appends to one file can be lost on Windows
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"mode": body["mode"], "visible_devices": visible, "fold": body["identity"].get("fold"),
+         "pid": os.getpid()}), encoding="utf-8")
+    if visible is None or "," in visible:
+        raise RuntimeError("E3L child must see exactly one GPU")
+    fields = dict(np.load(body["head"], allow_pickle=False))
+    head = Head(float(fields["intercept"]), fields["language_intercepts"], fields["shared"], fields["deviations"],
+                tuple(fields["languages"].tolist()))
+    pairs = pd.read_csv(body["pairs"])
+    gpu = {"name": "Tesla T4", "visible_devices": visible, "uuid": GPUS[int(visible)][1], "pci_bus_id": None,
+           "total_memory": 15828320256}
+    if body["mode"] == "step0":
+        with np.load(settings["e3"], allow_pickle=False) as saved:
+            e3 = pd.DataFrame(saved["values"], index=saved["paintings"].tolist())
+        x = e3.loc[sorted(body["held"])]
+        keys = pairs[pairs.painting.isin(set(body["held"]))][["painting", "language"]].sort_values(
+            ["painting", "language"], ignore_index=True)
+        x.to_csv(folder / "step0_embeddings.csv", float_format="%.9g")
+        keys.assign(p_positive=plan.ridge_probabilities(head, x, keys)).to_csv(
+            folder / "step0_probabilities.csv", index=False, float_format="%.12g")
+        receipt = {"paintings": len(x), "paintings_per_second": 2.4, "lora_right_zero": True, "placement": ["cuda:0"],
+                   "load_seconds": 26.9, "gpu": gpu, "loader_missing_keys": [], "ignored_missing_keys": [],
+                   "dry_run": True}
+        cache = body.get("vision_cache") or {}
+        if cache.get("check"):
+            passes = {n: {"paintings_per_second": r, "max_abs_probability_difference": 0.,
+                          "max_abs_embedding_difference": 0., "bitwise": True} for n, r in (("fill", 2.47), ("hit", 3.61))}
+            receipt["vision_cache"] = {"passes": passes, "max_abs_probability_difference": 0.,
+                                       "tolerance": cache["tolerance"], "passed": True,
+                                       "cache": {"entries": len(x), "bytes_per_entry": 3845627.,
+                                                 "max_entry_bytes": 4198872, "max_bytes": cache["max_bytes"]}}
+        write(folder / "step0.json", receipt)
+        return
+    if body["mode"] == "smoke":
+        steps = body["smoke_steps"]
+        write(folder / "smoke.json", RECORDED_SMOKE | {
+            "mode": "SMOKE_ONLY", "gpu": gpu, "optimizer_steps": steps, "paintings_per_step": 16,
+            "train_paintings_per_second": 16 / RECORDED_SMOKE["warm_seconds_per_optimizer_step"],
+            "inner_paintings": len(body["inner"]), "inner_pairs_scored": int(pairs.painting.isin(set(body["inner"])).sum()),
+            "devices": {"inputs": ["cuda:0"], "hidden": "cuda:0", "output": "cuda:0", "parameters": ["cuda:0"]},
+            "losses": [0.48] * steps, "finite_losses": True, "grad_norms": [0.5] * steps,
+            "eval_forward_bitwise_repeatable": True,
+            "vision_cache": {"entries": 0, "bytes": 0} if (body.get("vision_cache") or {}).get("enabled") else None,
+            "two_pass_training": {"steps": 2 if body.get("determinism", True) else 0, "max_loss_difference": 0.,
+                                  "max_weight_difference": 0., "bitwise": bool(body.get("determinism", True))},
+            "dry_run": True})
+        return
+    raise RuntimeError(f"The entrypoint dry run stops before training; unexpected child mode {body['mode']}")
+
+
+def child_settings():
+    value = os.environ.get(CHILD_ENV)
+    return json.loads(value) if value else None
+
+
+__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "child_settings", "pinned_packages", "nvidia_smi"]
