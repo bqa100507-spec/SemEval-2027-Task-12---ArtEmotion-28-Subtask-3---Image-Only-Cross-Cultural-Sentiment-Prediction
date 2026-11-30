@@ -1,6 +1,8 @@
 # EXP-040 Kaggle handoff — E3-LoRA
 
-Status: **prepared, not run.** Owner approval 2026-11-28 covers implementation, tests and packaging only. The owner runs the Kaggle smoke first, then the full Run All. The analysis side runs the Linux preflight on the exact upload ZIP before any upload.
+**Status: closed NO_GO (2026-12-01).** The smoke and the full run completed; see the [final report](../reports/exp040_final.md). Do not rerun this notebook. The rest of this page is the archived handoff.
+
+Status at handoff: **prepared, not run.** Owner approval 2026-11-28 covers implementation, tests and packaging only. The owner runs the Kaggle smoke first, then the full Run All. The analysis side runs the Linux preflight on the exact upload ZIP before any upload.
 
 **Patch 2 (2026-11-29):** the patch-1 Kaggle smoke stopped in Setup after about 4 minutes, before any GPU work. `run_exp040.Backend` subclassed `r38.SubprocessBackend`, but its `runtime` called `r39.Backend.runtime(self)`, whose zero-argument `super()` needs an `r39.Backend` instance (`TypeError: super(type, obj)`). The mock-backend tests and `cpu-validate` never ran the real entrypoint's Setup. Fixes:
 - `Backend.runtime` now calls its own `super().runtime()` and adds the GPU count. No other unbound cross-class calls remain in the EXP-040 code.

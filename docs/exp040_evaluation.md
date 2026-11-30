@@ -1,6 +1,6 @@
 # EXP-040 Evaluation-phase inference (deployment)
 
-Status: **prepared, not exercised on real Evaluation inputs.** It applies only if EXP-040 is GO. For NO_GO the best ZIP is the EXP-038 incumbent: use `scripts/deploy_exp038.py`.
+**EXP-040 closed NO_GO (2026-12-01): do not use this path; use `scripts/deploy_exp038.py`.** Original status: **prepared, not exercised on real Evaluation inputs.** It applies only if EXP-040 is GO. For NO_GO the best ZIP is the EXP-038 incumbent: use `scripts/deploy_exp038.py`.
 
 ## Steps
 
