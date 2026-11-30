@@ -135,9 +135,14 @@ def qwen_conversation(image, instruction, spec):
 
 
 def last_token(hidden, attention):
-    """Official last-token pooling for right-padded batches."""
+    """Official last-token pooling for right-padded batches.
+
+    With a split ``device_map`` the hidden state can be on another device than the inputs, so every index is
+    built on the hidden state's device (EXP-039 run 2 failed here). On one device the move is a no-op.
+    """
     import torch
 
+    attention = attention.to(hidden.device)
     flipped = attention.flip(dims=[1])
     column = attention.shape[1] - flipped.argmax(dim=1) - 1
     return hidden[torch.arange(hidden.shape[0], device=hidden.device), column]

@@ -20,6 +20,7 @@ import importlib.metadata
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -72,14 +73,21 @@ def nvidia_smi(command):
     return subprocess.CompletedProcess(list(command), 0, stdout=out, stderr="")
 
 
-def audited_keys(overlay, arms):
-    """Model id -> audited checkpoint names, for every arm whose key-audit file the overlay carries."""
+def audited_keys(overlay, arms, kind="checkpoint"):
+    """Model id -> audited checkpoint (or adapter) names, for every arm whose audit file the overlay carries."""
     out = {}
     for arm, spec in arms.items():
-        path = Path(overlay) / "keys" / f"{arm}_checkpoint_keys.json"
+        path = Path(overlay) / "keys" / f"{arm}_{kind}_keys.json"
         if path.is_file():
             out[spec["model"]] = json.loads(path.read_text(encoding="utf-8"))
     return out
+
+
+def header_only_safetensors(path, names):
+    """A safetensors file whose header lists ``names``; enough to read tensor names, with no real tensors."""
+    header = json.dumps({n: {"dtype": "F32", "shape": [0], "data_offsets": [0, 0]} for n in names}).encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(struct.pack("<Q", len(header)) + header)
 
 
 def fake_snapshot(work, spec, keys):
@@ -93,7 +101,7 @@ def fake_snapshot(work, spec, keys):
 
 
 @contextlib.contextmanager
-def process_boundary(work, keys, record, child=None, stop_at_child=None):
+def process_boundary(work, keys, record, child=None, stop_at_child=None, adapters=None):
     """Patch the process boundary for the duration of the dry run; ``record`` collects every stubbed call.
 
     ``keys`` maps model id -> audited names (``audited_keys``). ``child`` is a dict written to the environment of real GPU children (EXP-040); ``stop_at_child`` is a worker
@@ -121,7 +129,10 @@ def process_boundary(work, keys, record, child=None, stop_at_child=None):
 
     def fetch(spec, local=None):
         record.append({"stub": "fetch_snapshot", "model": spec["model"], "revision": spec["revision"]})
-        return fake_snapshot(work, spec, keys.get(spec["model"], [])), {"model": spec["model"], "revision": spec["revision"],
+        folder = fake_snapshot(work, spec, keys.get(spec["model"], []))
+        if spec["model"] in (adapters or {}):
+            header_only_safetensors(folder / "adapters/adapter_model.safetensors", adapters[spec["model"]])
+        return folder, {"model": spec["model"], "revision": spec["revision"],
                                                     "files": {}, "dry_run": True}
 
     def stop(arguments, *args, **kwargs):
@@ -220,6 +231,40 @@ def fake_e3l_child(body, settings):
             "dry_run": True})
         return
     raise RuntimeError(f"The entrypoint dry run stops before training; unexpected child mode {body['mode']}")
+
+
+# EXP-041: each child reports the interpreter it was routed to, through the environment marker.
+
+def fake_exp041_child(command, body, settings):
+    import platform
+
+    arm, visible = body["arm"], os.environ.get("CUDA_VISIBLE_DEVICES")
+    environment = os.environ.get("EXP041_DRY_RUN_ENVIRONMENT")
+    print(f"[dry-run child] {command} {arm} in {environment} on CUDA_VISIBLE_DEVICES={visible}", flush=True)
+    calls = Path(settings["calls"])
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"command": command, "arm": arm, "environment": environment, "visible_devices": visible,
+         "offline": os.environ.get("HF_HUB_OFFLINE"), "pid": os.getpid()}), encoding="utf-8")
+    if command == "probe":
+        pins = settings["environments"][environment]["packages"]
+        return {"python": platform.python_version(), "executable": sys.executable,
+                "packages": {name: pins.get(name) for name in body["packages"]}}
+    if command == "audit":
+        return json.loads((Path(settings["keys"]) / f"{arm}_class_keys.json").read_text(encoding="utf-8"))
+    if command != "bench":
+        raise RuntimeError(f"The entrypoint dry run stops before extraction; unexpected command {command}")
+    devices = [d for d in (visible or "").split(",") if d]
+    if len(devices) != body["gpus"]:
+        raise RuntimeError(f"{arm} expected {body['gpus']} visible GPU(s), got {visible!r}")
+    memory = {str(i): {"allocated_bytes": 4_500_000_000, "reserved_bytes": 4_600_000_000,
+                       "total_bytes": 15_828_320_256} for i in range(len(devices))}
+    last = f"cuda:{len(devices) - 1}"
+    return {"arm": arm, "items": len(body["items"]), "first_pass_seconds": 16., "second_pass_seconds": 16.,
+            "items_per_second": 2., "bitwise_deterministic": True, "max_abs_difference": 0.,
+            "deterministic_within_1e-3": True, "width": body["spec"]["width"], "load_seconds": 60.,
+            "devices": {"inputs": ["cuda:0"], "hidden": [last], "output": [last]}, "peak_memory": memory,
+            "gpu": ["Tesla T4"] * len(devices), "gpus": body["gpus"], "dry_run": True}
 
 
 def child_settings():
