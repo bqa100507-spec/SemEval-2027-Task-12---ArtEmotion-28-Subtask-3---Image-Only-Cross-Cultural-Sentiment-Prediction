@@ -1,6 +1,8 @@
 # EXP-041 Evaluation-phase inference (deployment)
 
-Status: **prepared, not exercised on real Evaluation inputs.** Use it only if EXP-041 is ACCEPTED. For NO_GO, the best ZIP is the EXP-038 incumbent: use `scripts/deploy_exp038.py`.
+**EXP-041 closed NO_GO (2026-12-02): do not use this path; use `scripts/deploy_exp038.py`.** Measured T4 extraction times for 342 images, from the smoke: V1 219 s, V2 214 s, V3 245 s, V4 142 s, 819 s for all four (load plus extraction).
+
+Original status: **prepared, not exercised on real Evaluation inputs.** Use it only if EXP-041 is ACCEPTED. For NO_GO, the best ZIP is the EXP-038 incumbent: use `scripts/deploy_exp038.py`.
 
 ## Steps
 

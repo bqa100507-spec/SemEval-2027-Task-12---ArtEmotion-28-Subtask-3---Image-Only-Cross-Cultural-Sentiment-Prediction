@@ -1,6 +1,8 @@
 # EXP-041 Kaggle handoff — multi-family frozen VLM-embedding ensemble
 
-Status: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-01. Next steps, in order: the Linux preflight (analysis side), the owner's Kaggle `SMOKE_ONLY`, then the owner's full Run All.
+**Status: closed NO_GO (2026-12-02).** The smoke and the full run completed; see the [final report](../reports/exp041_final.md). Do not rerun this notebook. The rest of this page is the archived handoff.
+
+Status at handoff: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-01. Next steps, in order: the Linux preflight (analysis side), the owner's Kaggle `SMOKE_ONLY`, then the owner's full Run All.
 
 ## What runs
 
