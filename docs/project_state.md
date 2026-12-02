@@ -42,7 +42,7 @@ P2 uses five grouped folds over 1,335 official training paintings and 13,600 pai
 
 ## Completed experiments
 
-- **EXP-041 multi-family VLM-embedding ensemble — closed NO_GO (2026-12-02); incumbent unchanged.** G1–G3 each won only 2 of 5 filtered folds against on-platform C2 (G3 +0.0021, interval spans zero), so none was accepted. **V2 (Qwen3-VL-Embedding-8B) is the best single arm the project has measured:** filtered 0.4697, +0.0092 [+0.0033, +0.0151] vs E3, 4/5 folds. The other families did not beat E3, and the equal-weight candidates diluted V2. A post-hoc, uncorrected 0.5 FR + 0.5 V2 mix (+0.0062 vs C2_mix, 5/5) motivates a successor; none is designed yet. **Reusable input:** the sealed V2 features (`features/V2/features.npz` in results `69b6083b…`; 1,656 × 4,096; npz `5dddf2df…`, seal `670b1f0a…`). [Report](../reports/exp041_final.md)
+- **EXP-041 multi-family VLM-embedding ensemble — closed NO_GO (2026-12-02); incumbent unchanged.** G1–G3 each won only 2 of 5 filtered folds against on-platform C2 (G3 +0.0021, interval spans zero), so none was accepted. **V2 (Qwen3-VL-Embedding-8B) is the best single arm the project has measured:** filtered 0.4697, +0.0092 [+0.0033, +0.0151] vs E3, 4/5 folds. The other families did not beat E3, and the equal-weight candidates diluted V2. A post-hoc, uncorrected 0.5 FR + 0.5 V2 mix (+0.0062 vs C2_mix, 5/5) motivates the successor EXP-042 (prepared, below). **Reusable input:** the sealed V2 features (`features/V2/features.npz` in results `69b6083b…`; 1,656 × 4,096; npz `5dddf2df…`, seal `670b1f0a…`). [Report](../reports/exp041_final.md)
 
   Preparation record (2026-12-01): Four optional frozen arms (WeMM-4B, Qwen3-VL-Embedding-8B, jina-v4, gme-2B) on the C2 recipe, with the owner's score-first rule against on-platform C2. Implementation, tests and the overlay are ready (draft PR, not merged). Next: the Linux preflight (analysis side), then the owner's Kaggle `SMOKE_ONLY`, which is the first test of V1 and V3 in FP16 and of the 8B on two T4s. V3 is licensed for non-commercial research only. [Handoff](exp041_kaggle.md)
 
@@ -65,6 +65,8 @@ P2 uses five grouped folds over 1,335 official training paintings and 13,600 pai
 Default to a single resumable Kaggle run on the full authorized official training split. Use official Development for checkpoint selection and bounded model or blend selection. Prioritize Contrast, track Macro Log Loss, and preserve the risks of Development reuse in the record. Development gold remains scorer-only and hidden Evaluation annotations remain out of scope. Every completed fit produces its validated standalone ZIP and applicable ensemble ZIPs. Five-fold and nested CV are opt-in. The owner retains upload control. [Workflow and upload-safe packaging standard](experiment_workflow_standard.md)
 
 ## Active, blocked and proposed work
+
+- **EXP-042 V2-centred blend — prepared, not run (2026-12-02).** It reuses the sealed EXP-041 V2 features and tests K1 = 0.5 FR + 0.5 V2 and K2 = 0.5 FR + 0.5 mean(E3, V2) against on-platform C2, with a bootstrap lower-bound guard because both mixes were chosen after seeing EXP-041 data. A live V2 check on two T4s gates the result. The incumbent is unchanged until the owner runs it and adopts a result. Overlay `10eb4435…`, worker `fe2bacc`. [Handoff](exp042_kaggle.md)
 
 - **EXP-038 shared-basis recommendation — SUPERSEDED** by the closed cultural-deviation ensemble. [Superseded recommendation](../reports/exp038_design_recommendation.md)
 
