@@ -158,11 +158,22 @@ def fit_arm(arm, gold, features, delta, rule):
     return track1_fit_head(panel, x, rule)
 
 
+class ArmFitError(RuntimeError):
+    """One arm's head failed to fit; ``arm`` lets a worker drop an optional arm instead of the whole run."""
+
+    def __init__(self, arm, error):
+        self.arm = arm
+        super().__init__(f"{arm}: {type(error).__name__}: {error}")
+
+
 def fit_all(gold, features, delta, arms, track1):
     """The three Fixed Ridge heads through the original code path, then each requested arm."""
     heads, receipts = fit_heads(gold, features, track1)
     for arm in arms:
-        heads[arm], receipts[arm] = fit_arm(arm, gold, features, delta, track1["ridge"])
+        try:
+            heads[arm], receipts[arm] = fit_arm(arm, gold, features, delta, track1["ridge"])
+        except RuntimeError as error:
+            raise ArmFitError(arm, error) from error
     return heads, receipts
 
 

@@ -1,0 +1,483 @@
+{
+  "experiment": "EXP-041",
+  "title": "Multi-family frozen VLM-embedding ensemble (score-first)",
+  "owner_approval": "2026-12-01",
+  "eligibility": {
+    "vlm_free": [
+      "R0_fixed",
+      "R0_corrected",
+      "E1",
+      "E2"
+    ],
+    "unconfirmed_label": "UNCONFIRMED_QWEN_ST3"
+  },
+  "arms": {
+    "E1": {
+      "kind": "siglip2",
+      "model": "google/siglip2-so400m-patch14-384",
+      "revision": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f",
+      "license": "Apache-2.0",
+      "weights_sha256": {
+        "model.safetensors": "9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2"
+      },
+      "metadata_git_blobs": {
+        "config.json": "7c1e0ed1759922fc4eb362d3b405958e829f364d",
+        "preprocessor_config.json": "e9e084ab5a0d74573432f1dcf11c1bdd8d9b3655"
+      },
+      "processor": "EXP-036 AutoImageProcessor, use_fast=False, 384 px",
+      "feature": "vision pooler_output under FP16 autocast, L2-normalized in FP32",
+      "width": 1152,
+      "batch": 16,
+      "license_flag": "permissive"
+    },
+    "E2": {
+      "kind": "metaclip2",
+      "model": "facebook/metaclip-2-worldwide-huge-quickgelu",
+      "revision": "c139061af7b10fdb2e754b60d2b1182a3d5526c2",
+      "license": "CC-BY-NC-4.0",
+      "weights_sha256": {
+        "model-00001-of-00002.safetensors": "613cf23d7b12306a69ce77ece08379275af188c6cb46d5502a8e0e307c2dfcfb",
+        "model-00002-of-00002.safetensors": "41a5a3fe8de6fa1c1157b729a8263870182cb7625e7af3a25ba6a60d616d6a83"
+      },
+      "metadata_git_blobs": {
+        "config.json": "6367ff0fddb6efde80716f087df767dcc105dd30",
+        "preprocessor_config.json": "6b87f9bc7511073f32189607eaf7d534529b025d",
+        "model.safetensors.index.json": "fc4c68b049959b528cf4c205aa35a5ede27147cd"
+      },
+      "processor": "CLIPImageProcessor, use_fast=False, shortest edge 224 then 224 center crop",
+      "feature": "MetaClip2Model.get_image_features (projected image embeds, FP16 weights), L2-normalized in FP32",
+      "width": 1024,
+      "batch": 32,
+      "license_flag": "non_commercial"
+    },
+    "E3": {
+      "kind": "qwen3_vl_embedding",
+      "model": "Qwen/Qwen3-VL-Embedding-2B",
+      "revision": "9f2f7e710d6d81056aa5c0a4f04764fec6bb7bda",
+      "license": "Apache-2.0",
+      "weights_sha256": {
+        "model.safetensors": "c73fa9caeddeb3ff831d46c085a7a5708343248ca777e90f2d486964464509c1",
+        "tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
+      },
+      "metadata_git_blobs": {
+        "config.json": "e426469143f8255335f039fa32c959584558d1cc",
+        "preprocessor_config.json": "0dfe4c69669474dcbc3a9cb2880759b51c888973",
+        "video_preprocessor_config.json": "e32b1d90356f74457edbfca27aa1e121dab7cdc7",
+        "tokenizer_config.json": "1d4fba2de0e94e8f97e08927cfb7d084160c2880",
+        "chat_template.jinja": "a0b161f8af53a32ce7e659103babce500990a863",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "added_tokens.json": "b54f9135e44c1e81047e8d05cb027af8bc039eed",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+      },
+      "official_usage": "scripts/qwen3_vl_embedding.py at the pinned revision: system message carries the instruction, user message holds one image with min/max pixels, apply_chat_template(add_generation_prompt=True), qwen_vl_utils.process_vision_info(image_patch_size=16), processor(do_resize=False, padding=True, padding_side right), last non-padding token of last_hidden_state, L2 normalization",
+      "instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+      "min_pixels": 4096,
+      "max_pixels": 262144,
+      "max_length": 8192,
+      "dtype": "float16",
+      "attention": "sdpa",
+      "width": 2048,
+      "batch": 8,
+      "license_flag": "permissive"
+    },
+    "V1": {
+      "kind": "wemm",
+      "environment": "v1",
+      "placement": "single",
+      "width": 2560,
+      "batch": 1,
+      "attention": "sdpa",
+      "dtype": "float16",
+      "instruction": null,
+      "min_pixels": 65536,
+      "max_pixels": 262144,
+      "input": "An image-only user message in the model's own chat template, whose final <embedding> token is pooled (documented image usage; it needs no text). Minimum pixels are the pinned processor's. The processor's 16.8 MP maximum is impractical, so the maximum is E3's.",
+      "numerics": "FP16 forward in eval mode under inference_mode; pooling and L2 normalization in FP32; full dimension (no MRL truncation)",
+      "model": "tencent/WeMM-Embedding-4B",
+      "revision": "41a4fafdd26252ddff05c025413af7e61e26f08e",
+      "weights_sha256": {
+        "model.safetensors": "880c33762729584656223d1235bf13d035b2a842c28eac9ae6ea50bbc3d1ac45",
+        "tokenizer.json": "40e444c744512f423da4c8443c47c21e22ff76056ba4e9796a81c04c13a9daf0"
+      },
+      "metadata_git_blobs": {
+        "LICENSE": "b00b6fd4109a2001a40a33bf8f50173a5db9bb8c",
+        "chat_template.jinja": "0ef09f214eaa6d9bca297988afc1454b5827b2c7",
+        "config.json": "2b0116360b6d4a403149af04e4be24b4aa032e30",
+        "modeling_wemm_embedding.py": "b8fc787ec6284cd8ddfcdc14fbe2f23553662440",
+        "processor_config.json": "4498e844510b82e4f7ae9cf8490b3058c34e96df",
+        "tokenizer_config.json": "ebc70282418bada8093ee490e9684048371d8f1d"
+      },
+      "download_bytes": 10367570522,
+      "license": "Apache-2.0",
+      "license_flag": "permissive",
+      "license_verbatim": "WeMM-Embedding-4B is licensed under Apache-2.0, except for the third-party components listed below, which remain licensed under their respective original terms. WeMM-Embedding-4B does not impose any additional restrictions beyond those specified in the original licenses of these third-party components. Users are required to comply with all applicable terms and conditions of the original licenses and to ensure that the use of these third-party components conforms to all relevant laws and regulations.\n\nFor the avoidance of doubt, WeMM-Embedding-4B refers to code, parameters, and weights made publicly available by Tencent in accordance with Apache-2.0.",
+      "license_source": "LICENSE at the pinned revision (model card: license other, license_name apache-2.0); its only listed third-party component is Qwen3.5-4B (Apache-2.0)",
+      "license_file_sha256": "f0d0dad40901290d9b25a37e3b25c317b627001178aa1dd0b8963ee3ba5181e3",
+      "card_license": "other",
+      "readme_git_blob": "931ea04ccf7e028561f084e885b0b5fe458e8bcd"
+    },
+    "V2": {
+      "kind": "qwen3_vl_embedding",
+      "official_usage": "scripts/qwen3_vl_embedding.py at the pinned revision: system message carries the instruction, user message holds one image with min/max pixels, apply_chat_template(add_generation_prompt=True), qwen_vl_utils.process_vision_info(image_patch_size=16), processor(do_resize=False, padding=True, padding_side right), last non-padding token of last_hidden_state, L2 normalization",
+      "instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+      "min_pixels": 4096,
+      "max_pixels": 262144,
+      "max_length": 8192,
+      "dtype": "float16",
+      "attention": "sdpa",
+      "model": "Qwen/Qwen3-VL-Embedding-8B",
+      "revision": "2c4565515e0f265c6511776e7193b22c0968ddc7",
+      "weights_sha256": {
+        "model-00001-of-00004.safetensors": "79ef275ec5f751d5fb59357c00d473268f9fd74abf5e38aa30137d268e7733c4",
+        "model-00002-of-00004.safetensors": "a4da61f512e84fc0f0b80bcb7bcc5137eb3bf25b658a7d55f84f4056078545f0",
+        "model-00003-of-00004.safetensors": "7fb17cf8f06d6fe5aaacf114e85c4e6d8318799f24b517f50d1ec154a8d47007",
+        "model-00004-of-00004.safetensors": "000213b6d1d03ed9023fac23716da51ec4c5be221a04526c2f732d31d8fed1f5",
+        "tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
+      },
+      "metadata_git_blobs": {
+        "added_tokens.json": "b54f9135e44c1e81047e8d05cb027af8bc039eed",
+        "chat_template.jinja": "a0b161f8af53a32ce7e659103babce500990a863",
+        "config.json": "bbc95092cb9d1bccc2e2205eeaa2625bc385b59b",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+        "model.safetensors.index.json": "8adc862dba2582b08afd3679524c100eb042f57b",
+        "preprocessor_config.json": "a1352efedad1e881d73ea4d9f30d9ae6a149dd63",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "tokenizer_config.json": "1d4fba2de0e94e8f97e08927cfb7d084160c2880",
+        "video_preprocessor_config.json": "e32b1d90356f74457edbfca27aa1e121dab7cdc7",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569"
+      },
+      "width": 4096,
+      "batch": 4,
+      "placement": "two_gpu",
+      "max_memory_gib": 14,
+      "environment": "main",
+      "input": "E3's exact formatting, instruction and pixel limits (EXP-039 E5); only the model size changes",
+      "numerics": "FP16 forward in eval mode under inference_mode; pooling and L2 normalization in FP32; full dimension (no MRL truncation)",
+      "download_bytes": 16305635135,
+      "license": "Apache-2.0",
+      "license_flag": "permissive",
+      "license_verbatim": "license: apache-2.0",
+      "license_source": "model card metadata at the pinned revision (the repository has no LICENSE file)",
+      "card_license": "apache-2.0",
+      "readme_git_blob": "ee9692d0e176afb06792f0391845ec2ddb93ce5e"
+    },
+    "V3": {
+      "kind": "jina_v4",
+      "environment": "v3",
+      "placement": "single",
+      "width": 2048,
+      "batch": 1,
+      "attention": "sdpa",
+      "dtype": "float16",
+      "task": "retrieval",
+      "instruction": "Describe the image.",
+      "min_pixels": 3136,
+      "max_pixels": 602112,
+      "input": "The model's own process_images text (fixed, language-free), the retrieval adapter and the single-vector embedding (mean over the image span); pinned processor pixel limits. FP16 autocast replaces the official BF16 autocast, which the T4 does not support natively.",
+      "numerics": "FP16 forward in eval mode under inference_mode; pooling and L2 normalization in FP32; full dimension (no MRL truncation)",
+      "model": "jinaai/jina-embeddings-v4",
+      "revision": "853c867b65b749f3c3c72a06868140d842e04f06",
+      "weights_sha256": {
+        "adapters/adapter_model.safetensors": "b6b7ab4a79daa3b4f3b5274500cc99d3dc89aa8c3419e9d79f89e366685e12e5",
+        "model-00001-of-00002.safetensors": "abb244162956ec2f26d944b6c10cbb96afe211d2aff908b8b2f498ec27a9100b",
+        "model-00002-of-00002.safetensors": "5d5252a7ede6469220b0e7386af53fea9a45fa299a1d2af6fe68cb29897de3e3",
+        "tokenizer.json": "9c5ae00e602b8860cbd784ba82a8aa14e8feecec692e7076590d014d7b7fdafa"
+      },
+      "metadata_git_blobs": {
+        "LICENSE": "9983ed444f82e3c60546ee87ad5cf93f0fe0ea33",
+        "adapters/adapter_config.json": "37f98c07246dfce821fecd96340fb749587d281c",
+        "added_tokens.json": "482ced4679301bf287ebb310bdd1790eb4514232",
+        "chat_template.json": "13303be6f396b038cf397b34a8096819d403836b",
+        "config.json": "501828a02b574e0551c24a1d9ee5ec19e2bb6454",
+        "configuration_jina_embeddings_v4.py": "eb74dc411917844a7a15afc8c54406253943e755",
+        "custom_lora_module.py": "65fcdcf89af0a911864c21dadb9cb76f90952e44",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+        "model.safetensors.index.json": "4daddb5fd1f581cb39acc140c8a4ec42335f3fd7",
+        "modeling_jina_embeddings_v4.py": "3fdf5e995345bc2bd919b4f45ee50ddd5c734d2f",
+        "preprocessor_config.json": "78d9e283b0e0d39b03f1a0c70493f72646c36fc0",
+        "qwen2_5_vl.py": "ecbf671c7642f59ebd246af7818d5861a1dd21d3",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "tokenizer_config.json": "d8b5fa4672eade0504ba002ceeeec4fa8d6eec72",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569"
+      },
+      "download_bytes": 7885848547,
+      "license": "Qwen RESEARCH LICENSE AGREEMENT",
+      "license_flag": "non_commercial_research",
+      "license_verbatim": "Qwen RESEARCH LICENSE AGREEMENT\n\nQwen RESEARCH LICENSE AGREEMENT Release Date: September 19, 2024\n\nBy clicking to agree or by using or distributing any portion or element of the Qwen Materials, you will be deemed to have recognized and accepted the content of this Agreement, which is effective immediately.\n\n1. Definitions\n    a. This Qwen RESEARCH LICENSE AGREEMENT (this \"Agreement\") shall mean the terms and conditions for use, reproduction, distribution and modification of the Materials as defined by this Agreement.\n    b. \"We\" (or \"Us\") shall mean Alibaba Cloud.\n    c. \"You\" (or \"Your\") shall mean a natural person or legal entity exercising the rights granted by this Agreement and/or using the Materials for any purpose and in any field of use.\n    d. \"Third Parties\" shall mean individuals or legal entities that are not under common control with us or you.\n    e. \"Qwen\" shall mean the large language models, and software and algorithms, consisting of trained model weights, parameters (including optimizer states), machine-learning model code, inference-enabling code, training-enabling code, fine-tuning enabling code and other elements of the foregoing distributed by us.\n    f. \"Materials\" shall mean, collectively, Alibaba Cloud's proprietary Qwen and Documentation (and any portion thereof) made available under this Agreement.\n    g. \"Source\" form shall mean the preferred form for making modifications, including but not limited to model source code, documentation source, and configuration files.\n    h. \"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n    i. \"Non-Commercial\" shall mean for research or evaluation purposes only.\n\n2. Grant of Rights\n    a. You are granted a non-exclusive, worldwide, non-transferable and royalty-free limited license under Alibaba Cloud's intellectual property or other rights owned by us embodied in the Materials to use, reproduce, distribute, copy, create derivative works of, and make modifications to the Materials FOR NON-COMMERCIAL PURPOSES ONLY. \n    b. If you are commercially using the Materials, you shall request a license from us.\n\n3. Redistribution\nYou may distribute copies or make the Materials, or derivative works thereof, available as part of a product or service that contains any of them, with or without modifications, and in Source or Object form, provided that you meet the following conditions:\n    a. You shall give any other recipients of the Materials or derivative works a copy of this Agreement;\n    b. You shall cause any modified files to carry prominent notices stating that you changed the files;\n    c. You shall retain in all copies of the Materials that you distribute the following attribution notices within a \"Notice\" text file distributed as a part of such copies: \"Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) Alibaba Cloud. All Rights Reserved.\"; and\n    d. You may add your own copyright statement to your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of your modifications, or for any such derivative works as a whole, provided your use, reproduction, and distribution of the work otherwise complies with the terms and conditions of this Agreement.\n\n4. Rules of use\n    a. The Materials may be subject to export controls or restrictions in China, the United States or other countries or regions. You shall comply with applicable laws and regulations in your use of the Materials.\n    b. If you use the Materials or any outputs or results therefrom to create, train, fine-tune, or improve an AI model that is distributed or made available, you shall prominently display “Built with Qwen” or “Improved using Qwen” in the related product documentation.\n\n5. Intellectual Property\n    a. We retain ownership of all intellectual property rights in and to the Materials and derivatives made by or for us. Conditioned upon compliance with the terms and conditions of this Agreement, with respect to any derivative works and modifications of the Materials that are made by you, you are and will be the owner of such derivative works and modifications.\n    b. No trademark license is granted to use the trade names, trademarks, service marks, or product names of us, except as required to fulfill notice requirements under this Agreement or as required for reasonable and customary use in describing and redistributing the Materials.\n    c. If you commence a lawsuit or other proceedings (including a cross-claim or counterclaim in a lawsuit) against us or any entity alleging that the Materials or any output therefrom, or any part of the foregoing, infringe any intellectual property or other right owned or licensable by you, then all licenses granted to you under this Agreement shall terminate as of the date such lawsuit or other proceeding is commenced or brought.\n6. Disclaimer of Warranty and Limitation of Liability\n    a. We are not obligated to support, update, provide training for, or develop any further version of the Qwen Materials or to grant any license thereto.\n    b. THE MATERIALS ARE PROVIDED \"AS IS\" WITHOUT ANY EXPRESS OR IMPLIED WARRANTY OF ANY KIND INCLUDING WARRANTIES OF MERCHANTABILITY, NONINFRINGEMENT, OR FITNESS FOR A PARTICULAR PURPOSE. WE MAKE NO WARRANTY AND ASSUME NO RESPONSIBILITY FOR THE SAFETY OR STABILITY OF THE MATERIALS AND ANY OUTPUT THEREFROM.\n    c. IN NO EVENT SHALL WE BE LIABLE TO YOU FOR ANY DAMAGES, INCLUDING, BUT NOT LIMITED TO ANY DIRECT, OR INDIRECT, SPECIAL OR CONSEQUENTIAL DAMAGES ARISING FROM YOUR USE OR INABILITY TO USE THE MATERIALS OR ANY OUTPUT OF IT, NO MATTER HOW IT’S CAUSED.\n    d. You will defend, indemnify and hold harmless us from and against any claim by any third party arising out of or related to your use or distribution of the Materials.\n\n7. Survival and Termination.\n    a. The term of this Agreement shall commence upon your acceptance of this Agreement or access to the Materials and will continue in full force and effect until terminated in accordance with the terms and conditions herein.\n    b. We may terminate this Agreement if you breach any of the terms or conditions of this Agreement. Upon termination of this Agreement, you must delete and cease use of the Materials. Sections 6 and 8 shall survive the termination of this Agreement.\n\n8. Governing Law and Jurisdiction.\n    a. This Agreement and any dispute arising out of or relating to it will be governed by the laws of China, without regard to conflict of law principles, and the UN Convention on Contracts for the International Sale of Goods does not apply to this Agreement.\n    b. The People's Courts in Hangzhou City shall have exclusive jurisdiction over any dispute arising out of this Agreement.\n9. Other Terms and Conditions.\n    a. Any arrangements, understandings, or agreements regarding the Material not stated herein are separate from and independent of the terms and conditions of this Agreement. You shall request a separate license from us, if you use the Materials in ways not expressly agreed to in this Agreement. \n    b. We shall not be bound by any additional or different terms or conditions communicated by you unless expressly agreed.",
+      "license_statement_verbatim": "This model was initially released under cc-by-nc-4.0 due to an error.\nThe correct license is the Qwen Research License, as this model is derived from Qwen-2.5-VL-3B which is governed by that license.",
+      "license_source": "full LICENSE file and the model card's License section at the pinned revision",
+      "license_notes": "Section 2a grants use FOR NON-COMMERCIAL PURPOSES ONLY, which the agreement defines as research or evaluation. Flag it in the paper. Sections 3 and 4b set conditions for redistributing the materials and for distributing models built with their outputs.",
+      "license_file_sha256": "5410c8985a7fb8c629e934cbaebdb4ffa2a0bed6404ce714369f78bb3f68e9c0",
+      "card_license": null,
+      "readme_git_blob": "54a13f1abf1a36df1fa4c37698deaf4468da0b6e"
+    },
+    "V4": {
+      "kind": "gme",
+      "environment": "v4",
+      "placement": "single",
+      "width": 1536,
+      "batch": 1,
+      "attention": "sdpa",
+      "dtype": "float16",
+      "instruction": "You are a helpful assistant.",
+      "min_pixels": 200704,
+      "max_pixels": 1003520,
+      "input": "The official document-side image embedding (is_query=False, so the default system prompt) with the model's own 256-1280 image-token limits and last-token pooling",
+      "numerics": "FP16 forward in eval mode under inference_mode; pooling and L2 normalization in FP32; full dimension (no MRL truncation)",
+      "model": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct",
+      "revision": "9cfa6413f704a7c1cf5064d240748e10c876b286",
+      "weights_sha256": {
+        "model-00001-of-00003.safetensors": "ce525de1d47307ebf63285ce4f2f80ca8ffffd94235b2151585e5714307e4e99",
+        "model-00002-of-00003.safetensors": "7b42b76064f5d14ee9d0390f9a1f3571fc66eae4f40764f818cb5e9aafc5d6f5",
+        "model-00003-of-00003.safetensors": "e3f1342fe1dd7df1582be00ebd45557316015050ae2edb841e61150825f16adc"
+      },
+      "metadata_git_blobs": {
+        "added_tokens.json": "caa81304af029feb531f1fe80a096dc539ea0153",
+        "chat_template.json": "732bd68bc5427d1fb6c06a59b3bf2456b2155d24",
+        "config.json": "431cb3f7166250e25dc563fbbad1e1be8c479799",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+        "model.safetensors.index.json": "384d0cbf92033a0a34b26a773aa1bd3130f84954",
+        "modeling_gme_qwen2vl.py": "eaaabaaf6ea94a22f12779e190f22560d78e3c96",
+        "preprocessor_config.json": "c8bf52bdaee98b049e28da3ef94119f896b03a8d",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "tokenizer.json": "6a12bcd76a6f4151c9aca398ff5ef0dbfdb4a235",
+        "tokenizer_config.json": "4976841af79d8587e3e38006a6be978efe3a2208",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569"
+      },
+      "download_bytes": 8847577695,
+      "license": "Apache-2.0, with model-card conditions",
+      "license_flag": "permissive_with_conditions",
+      "license_verbatim": "license: apache-2.0",
+      "license_statement_verbatim": "## Redistribution and Use\n\nWe encourage and value diverse applications of GME models and continuous enhancements to the models themselves.\n\n- If you distribute or make GME models (or any derivative works) available, or if you create a product or service (including another AI model) that incorporates them, you must prominently display `Built with GME` on your website, user interface, blog post, About page, or product documentation.\n\n- If you utilize GME models or their outputs to develop, train, fine-tune, or improve an AI model that is distributed or made available, you must prefix the name of any such AI model with `GME`.",
+      "license_source": "model card metadata and its 'Redistribution and Use' section at the pinned revision (the repository has no LICENSE file)",
+      "license_notes": "Beyond Apache-2.0, the card asks for 'Built with GME' on distributed products, and for a 'GME' prefix on the name of any distributed model built with its outputs.",
+      "card_license": "apache-2.0",
+      "readme_git_blob": "01628530ff4a4a8ab6589ad7f1ea40bdd0a3bfb9"
+    }
+  },
+  "environments": {
+    "main": {
+      "locks": [
+        "requirements-exp035-kaggle.lock.txt",
+        "requirements-exp036-kaggle.txt",
+        "requirements-exp038-kaggle.txt"
+      ],
+      "lock_text_sha256": {
+        "requirements-exp035-kaggle.lock.txt": "4ee8460567f6c69a71890277dbe09dbb1f1ed2605810ac1004bbcfffb830ba2f",
+        "requirements-exp036-kaggle.txt": "09b159b45113e7a40c4172fb3acd9be632807eb54af451e24a5e74f097d9672a",
+        "requirements-exp038-kaggle.txt": "02c1ca90b2712677de008847a084153ac3ed4924215806e50ac8d0d0f8192f07"
+      },
+      "packages": {
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "transformers": "4.57.6",
+        "tokenizers": "0.22.2",
+        "numpy": "2.2.6",
+        "pillow": "11.2.1",
+        "safetensors": "0.8.0",
+        "huggingface-hub": "0.36.0",
+        "accelerate": "1.6.0",
+        "qwen-vl-utils": "0.0.14"
+      }
+    },
+    "v1": {
+      "locks": [
+        "requirements-exp041-v1-kaggle.lock.txt"
+      ],
+      "lock_text_sha256": {
+        "requirements-exp041-v1-kaggle.lock.txt": "2c615cc8c6680a38a3930610ed4def0e709b917c514d2b6de9453675510912a3"
+      },
+      "packages": {
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "transformers": "5.2.0",
+        "tokenizers": "0.22.2",
+        "numpy": "2.2.6",
+        "pillow": "11.2.1",
+        "safetensors": "0.8.0",
+        "huggingface-hub": "1.33.0",
+        "accelerate": "1.12.0",
+        "qwen-vl-utils": "0.0.14"
+      }
+    },
+    "v3": {
+      "locks": [
+        "requirements-exp041-v3-kaggle.lock.txt"
+      ],
+      "lock_text_sha256": {
+        "requirements-exp041-v3-kaggle.lock.txt": "8021fb1ca851e5e3ebccf86ba4d62fa51622d0d87593727cdc2f2ccfca1c6208"
+      },
+      "packages": {
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "transformers": "4.52.4",
+        "tokenizers": "0.21.4",
+        "numpy": "2.2.6",
+        "pillow": "11.2.1",
+        "safetensors": "0.8.0",
+        "huggingface-hub": "0.36.0",
+        "accelerate": "1.7.0",
+        "peft": "0.15.2"
+      }
+    },
+    "v4": {
+      "locks": [
+        "requirements-exp041-v4-kaggle.lock.txt"
+      ],
+      "lock_text_sha256": {
+        "requirements-exp041-v4-kaggle.lock.txt": "449fa2e7803d1e3a9a5b83992d7fa2aa4500a025aa6e952c4ff369fdbebf4f13"
+      },
+      "packages": {
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "transformers": "4.51.3",
+        "tokenizers": "0.21.4",
+        "numpy": "2.2.6",
+        "pillow": "11.2.1",
+        "safetensors": "0.8.0",
+        "huggingface-hub": "0.36.0",
+        "accelerate": "1.6.0"
+      }
+    }
+  },
+  "chunk_items": 64,
+  "candidates": {
+    "C2": [
+      "E1",
+      "E2",
+      "E3"
+    ],
+    "G1": "0.5 * Fixed Ridge + 0.5 * mean(E1, E2, E3, V*)",
+    "G2": "(Fixed Ridge + round6(mean(E1, E2)) + round6(mean(E3, V*))) / 3, round6 (as EXP-039 D4)",
+    "G3": "0.5 * Fixed Ridge + 0.5 * mean(E3, V*)",
+    "V*": "every available new arm of V1, V2, V3, V4; no weight search and no arm-subset search"
+  },
+  "gate": {
+    "reference": "C2",
+    "rule": "score-first (owner, 2026-12-01)",
+    "minimum_fold_wins": 3,
+    "maximum_log_loss_delta": 0.001,
+    "tie_tolerance": 0.0005,
+    "simplicity": [
+      "G1",
+      "G3",
+      "G2"
+    ],
+    "accepted_if": "filtered Contrast delta > 0; >= 3/5 filtered fold wins; full Contrast delta >= 0; Macro Log Loss delta <= +0.001 bits in both scopes",
+    "report_only": [
+      "painting-paired bootstrap 95% CI",
+      "5% trim"
+    ],
+    "bootstrap_seed": 204101,
+    "bootstrap_draws": 20000,
+    "trim_fraction": 0.05
+  },
+  "diagnostic_seed": 204102,
+  "smoke": {
+    "images": 32,
+    "passes": 2,
+    "maximum_pass_difference": 0.001
+  },
+  "parallel": {
+    "max_gpus": 2,
+    "rule": "single-GPU arms run as a queue, one child per GPU; V2 then uses both GPUs alone"
+  },
+  "disk": {
+    "reserve_bytes": 4000000000,
+    "rule": "a snapshot is downloaded when needed; if the scratch disk is short, idle EXP-041 snapshots are removed and downloaded again when needed"
+  },
+  "evaluation_day_images": 342,
+  "replay_tolerance": {
+    "note": "Cross-platform R0 replay (Windows-built references, Linux Kaggle). Each threshold is about 4x or more above the measured Linux-Windows difference.",
+    "probability": 2e-05,
+    "pooled": 1e-06,
+    "heads": 0.0001,
+    "bank": 0.0001
+  },
+  "blends": {
+    "B1_cscva_weight": 0.25,
+    "B2_c6_weight": 0.2
+  },
+  "mix": {
+    "fixed_ridge_weight": 0.5,
+    "arm_mean_weight": 0.5,
+    "formula": "round6(0.5 * FixedRidge + 0.5 * mean(arms)) in probability space; FixedRidge is the Track 1 nested-rounded 0.25/0.25/0.50 blend"
+  },
+  "similarity": {
+    "candidates": "Fixed Ridge's image encoders plus the candidate's image encoders; each block L2-normalized, concatenated and divided by sqrt(number of blocks)",
+    "R0": "original frozen space: concat(SigLIP2-Base, CLIP-L) / sqrt(2)"
+  },
+  "budget": {
+    "session_hours": 10.5,
+    "persistence_reserve_seconds": 1200,
+    "forecast_margin": 1.15,
+    "progress_interval_seconds": 900,
+    "mandatory": [
+      "R0",
+      "C2_replay"
+    ],
+    "on_forecast_over": "stop before extraction and report (no protocol shrinking)"
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "torch": "2.7.1+cu126",
+    "transformers": "4.57.6",
+    "qwen_vl_utils": "0.0.14",
+    "openblas_coretype": "Haswell",
+    "ridge_threads": 2
+  },
+  "references": {
+    "base_inputs_zip_sha256": "eaf16b9301cb131fbdf61a1b86fb191d3617b2141e39398f0c3b12bcf57ffce2",
+    "base_manifest_sha256": "026720f406c02236aeaf5bfdc806853816323b66267f81f0e3e2dbbfe1ce7e0e",
+    "p2_protocol_sha256": "869b2fe227fb614d83827d8124a80bd02c5f7677482bf64ae7098856b9c70eed",
+    "p2_pairs_sha256": "50798ddac6d9bda709c53b0ab7fc5ff2bfc6fbc33a4e581c1ab5c45f94d57534",
+    "track1_oof_sha256": "d57d56b83cb3fb68caccea2ed5762dd5938a0db024580085f86f72ccfea2930d",
+    "track1_metrics_sha256": "1aa52db94f65d5173bc46d6818e9ed1bcadebfcac0d218288c41462d09c62c45",
+    "track1_inner_oof_sha256": {
+      "1": "5e412a1261745e37918a5391a89ec1a30d9629cd41ec33826e7a31c0bcc86808",
+      "2": "ae0b3e5224df1a0f201c4f588a9ddd531bd5c24a0988a950b71eda0e302be14f",
+      "3": "ffccbead293d32977c6e30d13913e949699f863907c46f35cdbb27167012d02e",
+      "4": "46ee1bba38e5de317a466af24cef10bea3b9daaa36b7b359cea68698cc9efdf5",
+      "5": "83c2d4277e9a88defef7e47fa8a02efc7f90d63dd7004561a2ecfb6d4747b873"
+    },
+    "fixed_manifest_sha256": "1d211fc70c27d5ababaf6b7f05afa75c498854c4201b6039e333891d5016185a",
+    "exp037_c6_standalone_csv_sha256": "b84b8ae699492d9b53427554acf2c96601e77202a3133d467cd1c423458a5adc",
+    "exp037_results_zip_sha256": "852154e257a198f575dde6d47475aa80588aa48348b50792d47e34603bacb194",
+    "exp036_results_zip_sha256": "9c89585579a2af68e8589027d9f1269c1192bd4bf9373c99984f3e61fe554aa1",
+    "corrected_oof_sha256": "fc8273e3a05438f2058d41d47e5743102afd6b450cc86beb6c2b049bde3095fd",
+    "corrected_metrics_sha256": "7ba632ec0abf487e26b02ca8480a30370785458fb3163603c6258739a4ce7199",
+    "training_pair_sha256": "c7cf5585752d451c7ae13f427337a37cbe9c20ae0b28c7f686afed87a57a3e69",
+    "fixed_heads_sha256": "9105a0623867916c046dfd3ec4e1fa9fb6854c2d69068570c3b169bf47c89e76",
+    "corrected_bank_sha256": "e2cd9dd4ca3acc67320e8165279b1c2d8b36010c7c64dd12759e786163c4f08e",
+    "fixed_dev_zip_sha256": "d77f1bf6881afef898a73ea2a6d41c218dfccbd735295d8017509e3e09069b24",
+    "corrected_dev_zip_sha256": "39db05b31bb37a82c327a55c0d981af73db957e7133377308200218dfc67f958",
+    "exp036_standalone_zip_sha256": "d4feaa9dc09422eb78bf530b3cf9d36a6c76bcc2fc8e5cc50f57be5acdb25df1",
+    "exp036_ensemble_zip_sha256": "bd6752c9a8a60f7c3754053afe11eec0187172838e9c67d43880b9c41fb5b274",
+    "exp037_original_blend_zip_sha256": "b50861a1414fd863b4293bb6a8b3dd336bd6f2bc9071f8e20559b2774f4e1f33",
+    "caption_targets_sha256": "1df461afd51011e37a6b9af1e34e20c9d2983b4e5606fe2130bc2739b4b41cb8",
+    "exp038_results_zip_sha256": "b80e7cda21ee9381b947c2a1707742d4bbf7dff44c864130185b71ccefbe9e09",
+    "exp038_carried_sha256": {
+      "run": "ba8847642d621a21a5e34a19c4611991b313968283a17a120d20d4a26f626248",
+      "p2_oof": "26639b401a161fe0e16572239c0d32ec752bf8a1a8cfc3e08de917021d7b00be",
+      "development_predictions": "19fdeacd0e1fb1bf7d83c849f72685144468909c0829fcbb94f4680077da2a60",
+      "cscva3_zip": "432d27553d1324192394fde4b3f4795aa79a81245d1ecb343e28d17b83e96867",
+      "incumbent_zip": "62093a31da2cd1d864bad7b7818adf082524c09180e75ca0953d5177250ee4e6",
+      "feature_E1_features.npz": "bbd96e7b8e858503e8d8742d32067bc48d93dd2c91e0f5e00649d8330b1e4ad8",
+      "feature_E1_seal.json": "2bb21e68be693728204c622e67b8aa63e36942f22788dd6a90d06b4de2a34b71",
+      "feature_E2_features.npz": "633278e1fad03442eddb1487de7ec4c0edf5d591388a6107ef966f25bf4d8b93",
+      "feature_E2_seal.json": "94ae8799d53d3f6cfd6ed28cce7911c16a27149997ed83f78a8e30a4365eda1f",
+      "feature_E3_features.npz": "08e304af79397bc14d88b93e3069485b39e5cae1d04a8afb84e52e238572c681",
+      "feature_E3_seal.json": "daf117ea59cebebd9365b4566f5cf1df959506fd4b067f90319db9e946334e37"
+    },
+    "exp039_overlay_zip_sha256": "4e918a8c44b6f762ee33420e61ad4f47a3fff33de82d31b4197471e88ba1ed36",
+    "exp039_overlay_manifest_sha256": "1ebcfca80a6e0eea5387be22bd4017b4b9807aa012395a67a78fce20fae9cad0",
+    "exp040_overlay_zip_sha256": "67da6ed0414d956c57cbbb26fda1f769ce6bdaa4d916f7fb050ee162a8a4e575",
+    "exp040_overlay_manifest_sha256": "aeb95714aed330c5b3e421e7546f984c428c65fa39adc792cc3cb2ad1690b10e"
+  },
+  "test_like_excluded": [
+    "English",
+    "Arabic",
+    "Chinese"
+  ]
+}

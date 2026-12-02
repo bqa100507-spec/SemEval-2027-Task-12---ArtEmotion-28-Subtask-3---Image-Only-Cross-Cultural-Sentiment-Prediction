@@ -27,7 +27,9 @@ EXPERIMENTS = {"exp038": {"manifest": "exp038_manifest.json", "zip": "exp038_inp
                "exp039": {"manifest": "exp039_manifest.json", "zip": "exp039_inputs.zip", "prefix": "exp039_inputs",
                           "worker": "run_exp039.py", "notebook": "build_exp039_notebook"},
                "exp040": {"manifest": "exp040_manifest.json", "zip": "exp040_inputs.zip", "prefix": "exp040_inputs",
-                          "worker": "run_exp040.py", "notebook": "build_exp040_notebook", "dry_run": True}}
+                          "worker": "run_exp040.py", "notebook": "build_exp040_notebook", "dry_run": True},
+               "exp041": {"manifest": "exp041_manifest.json", "zip": "exp041_inputs.zip", "prefix": "exp041_inputs",
+                          "worker": "run_exp041.py", "notebook": "build_exp041_notebook", "dry_run": True}}
 
 
 def sha(path):
@@ -43,6 +45,8 @@ def parse(argv=None):
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--allow-non-linux", action="store_true", help="Only for tests; the receipt says so")
     parser.add_argument("--experiment", choices=sorted(EXPERIMENTS), default="exp038")
+    parser.add_argument("--interpreters", type=Path,
+                        help="EXP-041: interpreter table; cpu-validate then also rebuilds the remote classes live")
     args = parser.parse_args(argv)
     for name in ("overlay_zip", "handoff", "base"):
         if not getattr(args, name).exists():
@@ -101,12 +105,14 @@ def notebook_locate(experiment="exp038"):
     return scope["locate"]
 
 
-def validate(root, base, handoff, output, experiment="exp038"):
+def validate(root, base, handoff, output, experiment="exp038", interpreters=None):
     worker = EXPERIMENTS[experiment]["worker"]
     command = [sys.executable, str(root / "runtime/scripts" / worker), "cpu-validate", "--base", str(base),
                "--overlay", str(root), "--output", str(output), "--base-sha", handoff["base_manifest_sha256"],
                "--overlay-sha", handoff["manifest_sha256"]]
-    result = subprocess.run(command, capture_output=True, text=True)
+    if interpreters is not None:
+        command += ["--interpreters", str(interpreters.resolve())]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         return {"status": "FAILED", "error": (result.stdout + result.stderr)[-6000:]}
     receipt = json.loads((output / "cpu_validate.json").read_text(encoding="utf-8"))
@@ -154,8 +160,9 @@ def main(argv=None, run_validate=validate, run_dry=dry_run):
             out["layouts"][name] = {"status": "FAILED", "error": f"locate: {type(error).__name__}: {error}"}
             continue
         output = args.work / f"{name}_validate"
+        extra = {"interpreters": args.interpreters} if args.interpreters else {}
         out["layouts"][name] = (run_validate(root, base, handoff, output) if args.experiment == "exp038"
-                                else run_validate(root, base, handoff, output, args.experiment))
+                                else run_validate(root, base, handoff, output, args.experiment, **extra))
         if names.get("dry_run"):
             dry = run_dry(root, base, handoff, args.work / f"{name}_dry_run", args.experiment)
             out["layouts"][name]["entrypoint_dry_run"] = dry
