@@ -1,7 +1,9 @@
 # EXP-042 Kaggle handoff — V2-centred blend
 
-Status: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-02. Next steps, in
-order: the Linux preflight (analysis side), the owner's Kaggle `SMOKE_ONLY`, then the owner's full Run All.
+**Status: closed ACCEPTED, K1 (2026-12-03).** The smoke and the full run completed with no failed Kaggle run; see the
+[final report](../reports/exp042_final.md). Do not rerun this notebook. The rest of this page is the archived handoff.
+
+Status at handoff: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-02.
 
 ## What runs
 

@@ -1,8 +1,12 @@
 # EXP-042 Evaluation-phase inference (deployment)
 
-Status: **prepared, tested on CPU fixtures only; not exercised on real Evaluation inputs.** Use this path only if the
-EXP-042 full run selects K1 or K2 and the owner adopts it. On NO_GO, the best ZIP is the EXP-038 incumbent: use
-`scripts/deploy_exp038.py` ([guide](exp038_evaluation.md)). [Kaggle runbook](exp042_kaggle.md)
+**Selected recipe (EXP-042 closed ACCEPTED, K1, 2026-12-03): `B2_K1_cscva3`** = round6(0.80 × round6(0.75 × K1 +
+0.25 × CS-CVA-3) + 0.20 × C6), K1 = round6(0.5 Fixed Ridge + 0.5 V2) + neighborhood correction. Best Development ZIP
+`e7a48d8f…`, `UNCONFIRMED_QWEN_ST3`. It is the **candidate primary**: no hosted score yet. If the owner does not
+promote it, use the EXP-038 incumbent path, `scripts/deploy_exp038.py` ([guide](exp038_evaluation.md)).
+[Final report](../reports/exp042_final.md) · [Kaggle runbook](exp042_kaggle.md)
+
+Status: **reproduced on CPU from the archived features; not yet run with live extraction on real Evaluation inputs.**
 
 ## Steps
 
@@ -32,17 +36,31 @@ EXP-042 full run selects K1 or K2 and the owner adopts it. On NO_GO, the best ZI
 
 | Step | Time | Source |
 | --- | --- | --- |
-| V2, two T4s | about 214 s: 107 s load + 342 / 3.19 images/s | EXP-041 Kaggle smoke (`runs/exp041/closure/exp041_smoke.json`) |
-| E3 (K2 only) | about 52 s: 38 s + 14 s load | EXP-038 T4 benchmark ([guide](exp038_evaluation.md)) |
+| **V2, two T4s (measured)** | **about 176 s:** 79 s load + 342 / 3.54 images/s (full run: 82 s + 342 / 3.56 = 178 s) | EXP-042 Kaggle smoke and full-run benchmark (`runs/exp042/closure/`) |
 | Fixed Ridge features (CLIP-B, SigLIP2-Base, CLIP-L) | a few minutes | [EXP-038 guide](exp038_evaluation.md) |
 | CS-CVA-3 | ≈ 3 × (25 s + model load) | [EXP-038 guide](exp038_evaluation.md) |
 | C6 | ≈ 3 min + load | [EXP-038 guide](exp038_evaluation.md) |
 | Heads, mix, neighbor bank, B2 | seconds (CPU) | — |
 
-**Estimate:** about 4 min (K1) or 5 min (K2) for the V arms, plus about 10 minutes for Fixed Ridge, CS-CVA-3 and C6,
-so **about 15 minutes of compute**. Add environment setup and the 16.3 GB V2 snapshot download; do both **before**
-Evaluation day. The full run's `benchmark/benchmark.json` re-measures V2 on T4s; copy that value here before
-Evaluation. Recheck the count of 342 against the official input-only CSV.
+**Estimate:** about 3 minutes for V2, plus about 10 minutes for Fixed Ridge, CS-CVA-3 (three seeds) and C6, so **about
+13–15 minutes of compute**. Add environment setup and the 16.3 GB V2 snapshot download (about 72 s on Kaggle); do both
+**before** Evaluation day. Recheck the count of 342 against the official input-only CSV.
+
+## Reproduction receipt (Development, CPU, 2026-12-03)
+
+`scripts/audit_exp042.py` ran `deploy_exp042.py prepare` on the archived results, then `infer --selected-only` on the
+official Development input (`phase_inputs/dev/st3_test.csv`, 849 pairs). The features were precomputed: the Fixed
+Ridge encoders plus the sealed V2 rows, which the live check reproduced bitwise on two T4s. CS-CVA-3 was the archived
+ZIP and C6 the EXP-037 standalone predictions.
+- It extracted only V2, as K1 requires.
+- **The `predictions.csv` of K1, B1_K1, B2_K1 and the best ZIP is byte-identical to the archived one** (member
+  SHA-256 `8721971ac090fbea41c5281d40c62ad180469b2a4732f64e747bfbd6ae828f47`).
+- **The ZIP file hash differs** (`9ca7ca25…` vs `e7a48d8f…`) only because `write_submission` stamps the current time on
+  the member. Upload the archived `exp042_best_submission.zip` for Development; a January run writes new ZIPs.
+- With the Evaluation-day V2 features (Development images only, by name, batch 4), B2_K1's Development Contrast moved
+  by −0.0000001 full and −0.0000114 Evaluation-like. This matches the run's own `evaluation_day_effect` exactly.
+
+Receipt: `runs/exp042/closure/audit.json` → `deployment`.
 
 ## Batch composition
 
@@ -51,6 +69,10 @@ composition moves embeddings by up to 1.65e-3 (`runs/exp042/local_batching.json`
 batched only with each other, so their features cannot match any Development batch exactly. The full run measures
 what this does to Development Contrast (`development/scores.json` → `evaluation_day_effect`). Below 0.001 it is
 negligible. At or above 0.001 the run records a warning flag, which does not block the decision.
+
+**Measured on two T4s with the 8B:** Evaluation-day batching moved embeddings by up to 1.08e-3 (66/85 rows bitwise
+equal). Development Contrast moved by at most 1.24e-5, so the effect is negligible. The fixed order and batch size
+above keep it reproducible.
 
 ## Licenses
 
