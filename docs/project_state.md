@@ -68,6 +68,7 @@ Default to a single resumable Kaggle run on the full authorized official trainin
 
 ## Active, blocked and proposed work
 
+- **EXP-043 B2 wrapper on P2 — prepared, not run (2026-12-03).** Trains CS-CVA-3 (3 seeds, epoch 5) and C6-4B (A4/B6/C6) out-of-fold on the five P2 folds with the exact EXP-036/037 worker code, so the B2 wrapper weights can be tested on P2 for the first time: rows W0 (nested B2, reference) to W6 over K / CS-CVA-3 / C6, plus K1r (V2 head strength by inner 4-fold CV). A row replaces W0 only if filtered Δ > 0, ≥ 3/5 folds, full Δ ≥ 0 and LL Δ ≤ +0.001; otherwise the best ZIP stays byte-identical to `e7a48d8f…`. Also: deterministic ZIPs, a C6-8B smoke probe and `c6_scaling_gate.json`. Needs the owner's Kaggle `SMOKE_ONLY` run first. Worktree `runs/exp043/review/`, branch `codex/exp043-wrapper-p2`. [Handoff](exp043_kaggle.md)
 - **EXP-038 shared-basis recommendation — SUPERSEDED** by the closed cultural-deviation ensemble. [Superseded recommendation](../reports/exp038_design_recommendation.md)
 
 - **DINOv3 — access pending.** The official ViT-B/16 gate returned authenticated HTTP 403 for the pinned weights and config. Hugging Face approval is pending in the project record. A valid checkpoint preflight, feature extraction and outer evaluation are all unmeasured. Preserve the existing runner and its frozen scope. [Track 2 access receipt and runner](experiment_registry.md#competition-candidates-and-controls)
