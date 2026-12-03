@@ -104,7 +104,19 @@ A two-T4 split of the 8B is not measured: the C6 recipe loads Qwen with `device_
 
 ## Inputs
 
-Fill in from `runs/exp043/handoff/exp043_handoff.json` after packaging.
+Attach two private datasets (both unchanged in form from earlier experiments):
+
+| Input | File | Size | SHA-256 |
+| --- | --- | ---: | --- |
+| Base (unchanged) | `runs/exp037/handoff/exp037_inputs.zip` | 167,329,516 B | `eaf16b9301cb131fbdf61a1b86fb191d3617b2141e39398f0c3b12bcf57ffce2` (manifest `026720f4…`) |
+| EXP-043 overlay | `runs/exp043/handoff/exp043_inputs.zip` | 81,988,140 B | `166fc338f60018972b6242fd9dda727d719ea595a6f259d8833a2d5f75408977` |
+
+- Overlay manifest `exp043_manifest.json` SHA-256 `e7b96d742e194603d519a586c820b9310b50972b11e732f51227837e190bc2d6`,
+  290 files, worker source `7bd57eb89fd2132d3bdfae5839f04b32733d2beb`. Fifteen archive members are stored as `.b64`
+  (decoded and hash-checked by the launcher), including the B2_K1 ZIP `e7a48d8f…` as `exp042/best_submission.zip`.
+- Notebook: `notebooks/EXP043_Kaggle.ipynb`, built from `runs/exp043/handoff/exp043_handoff.json`.
+- Models fetched on Kaggle at pinned revisions: SigLIP2 So400m `e8e48729…`, Qwen3-VL-4B-Instruct `ebb281ec…`, and for
+  the smoke probe only Qwen3-VL-8B-Instruct `0c351dd0…` (all Apache-2.0).
 
 ## Deployment
 
