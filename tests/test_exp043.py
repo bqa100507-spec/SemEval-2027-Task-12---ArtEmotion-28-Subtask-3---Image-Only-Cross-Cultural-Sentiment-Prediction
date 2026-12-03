@@ -355,6 +355,7 @@ def test_full_run_outputs(built, full):
     ctx, backend, decision = full
     status = read(ctx.root / "status.json")
     assert status["state"] == "COMPLETE" and status["completed_stages"] == list(worker.STAGES)
+    assert "Progress export failed" not in (ctx.root / "events.log").read_text(encoding="utf-8")
     p2 = read(ctx.root / "p2/p2.json")
     assert set(p2["rows"]) == set(rows()) and p2["selection_uses_development"] is False
     assert set(p2["k1r"]["choices"]) == {"1", "2", "3", "4", "5"} and p2["k1r"]["deployment_factor"] in [.25, .5, 1., 2., 4.]
@@ -381,6 +382,39 @@ def test_full_run_outputs(built, full):
     for job in plan.jobs(range(1, 6), [203036, 203836, 203936]):
         leak = read(ctx.root / "oof" / job.name / "train.json")["leakage"]
         assert leak["fold"] == job.fold and leak["held_out_in_caption_targets"] == 0
+
+
+def test_gpu_threads_share_request_files_and_progress_safely(built, tmp_path):
+    """Two GPU queues write the shared request files and the progress ZIP; the Windows dry run once lost both."""
+    import threading
+
+    ctx, _ = run(built, tmp_path)
+    gate, errors, bodies = threading.Barrier(8), [], []
+
+    def call(index):
+        try:
+            gate.wait()
+            bodies.append(worker.common(ctx))
+            if index % 2:
+                with worker.SHARED_FILES:
+                    worker.r38.progress(ctx)
+        except Exception as error:  # noqa: BLE001 - collected and asserted below
+            errors.append(error)
+
+    threads = [threading.Thread(target=call, args=(i,)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert not errors and len(bodies) == 8 and len({json.dumps(b, sort_keys=True) for b in bodies}) == 1
+    assert read(Path(bodies[0]["images"])) == worker.r38.population(ctx)["base_manifest"]["images"]
+    frame = pd.read_csv(bodies[0]["gold"], dtype=worker.KEY_TYPES)
+    assert len(frame) == len(worker.gold(ctx))
+    assert not list((ctx.root / "tmp_requests").glob("*.tmp"))
+    events = ctx.root / "events.log"
+    assert not events.is_file() or "Progress export failed" not in events.read_text(encoding="utf-8")
+    with zipfile.ZipFile(ctx.output / f"{ctx.name}_progress.zip") as archive:
+        assert archive.testzip() is None
 
 
 def test_deploy_selected_only_reproduces_the_best_zip(built, full, tmp_path):

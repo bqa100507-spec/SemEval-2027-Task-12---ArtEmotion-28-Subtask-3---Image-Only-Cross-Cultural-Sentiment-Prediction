@@ -349,19 +349,29 @@ def stage_validate(ctx, backend, status, smoke=False):
 
 # GPU requests.
 
+# One lock for every file that two GPU threads can write: the shared request files, status.json and the progress
+# ZIP. Each goes through one fixed temporary name, so two unguarded writers corrupt it or lose the rename (the
+# Windows entrypoint dry run showed both: WinError 32 on images.tmp and on exp043_progress.tmp, and a bad CRC).
+SHARED_FILES = threading.RLock()
+
+
 def images_file(ctx):
     path = ctx.root / "tmp_requests" / "images.json"
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        write(path, r38.population(ctx)["base_manifest"]["images"])
+    with SHARED_FILES:
+        if not path.is_file():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write(path, r38.population(ctx)["base_manifest"]["images"])
     return path
 
 
 def gold_file(ctx):
     path = ctx.root / "tmp_requests" / "p2_gold.csv"
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        gold(ctx).to_csv(path, index=False, lineterminator="\n")
+    with SHARED_FILES:
+        if not path.is_file():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp = path.with_suffix(".tmp")
+            gold(ctx).to_csv(temp, index=False, lineterminator="\n")
+            temp.replace(path)
     return path
 
 
@@ -714,11 +724,13 @@ def stage_oof(ctx, backend, status, validate, budget):
             except Exception as error:  # One component failing never stops the other.
                 reason = f"{job.name}: {type(error).__name__}: {error}"
                 mark_failed(ctx, job.component, reason, lock)
-                status.piece(job.component, "FAILED_OPTIONAL", reason)
+                with SHARED_FILES:
+                    status.piece(job.component, "FAILED_OPTIONAL", reason)
                 continue
             with lock:
                 record["ran"].append({"job": job.name, "gpu": gpu, "seconds": seconds})
-            r38.progress(ctx)
+            with SHARED_FILES:
+                r38.progress(ctx)
 
     results, errors = parallel({f"gpu{g}": (lambda g=g: worker(g)) for g in gpus}, backend)
     if errors:
