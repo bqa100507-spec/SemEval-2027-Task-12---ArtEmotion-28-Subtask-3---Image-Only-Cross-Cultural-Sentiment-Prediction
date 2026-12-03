@@ -29,7 +29,9 @@ EXPERIMENTS = {"exp038": {"manifest": "exp038_manifest.json", "zip": "exp038_inp
                "exp040": {"manifest": "exp040_manifest.json", "zip": "exp040_inputs.zip", "prefix": "exp040_inputs",
                           "worker": "run_exp040.py", "notebook": "build_exp040_notebook", "dry_run": True},
                "exp041": {"manifest": "exp041_manifest.json", "zip": "exp041_inputs.zip", "prefix": "exp041_inputs",
-                          "worker": "run_exp041.py", "notebook": "build_exp041_notebook", "dry_run": True}}
+                          "worker": "run_exp041.py", "notebook": "build_exp041_notebook", "dry_run": True},
+               "exp042": {"manifest": "exp042_manifest.json", "zip": "exp042_inputs.zip", "prefix": "exp042_inputs",
+                          "worker": "run_exp042.py", "notebook": "build_exp042_notebook", "dry_run": True}}
 
 
 def sha(path):

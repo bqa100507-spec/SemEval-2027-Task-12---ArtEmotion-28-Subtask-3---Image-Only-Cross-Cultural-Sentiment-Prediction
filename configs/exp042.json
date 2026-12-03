@@ -1,0 +1,354 @@
+{
+  "experiment": "EXP-042",
+  "title": "V2-centred blend: Qwen3-VL-Embedding-8B replaces the E-arm mean",
+  "owner_approval": "2026-12-02",
+  "eligibility": {
+    "vlm_free": [
+      "R0_fixed",
+      "R0_corrected",
+      "E1",
+      "E2"
+    ],
+    "unconfirmed_label": "UNCONFIRMED_QWEN_ST3"
+  },
+  "arms": {
+    "E1": {
+      "kind": "siglip2",
+      "model": "google/siglip2-so400m-patch14-384",
+      "revision": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f",
+      "license": "Apache-2.0",
+      "weights_sha256": {
+        "model.safetensors": "9f4f4a49f908ef0c979bce8ff5a5c0e88882dc6c5dc4304387cbbd152558e2c2"
+      },
+      "metadata_git_blobs": {
+        "config.json": "7c1e0ed1759922fc4eb362d3b405958e829f364d",
+        "preprocessor_config.json": "e9e084ab5a0d74573432f1dcf11c1bdd8d9b3655"
+      },
+      "processor": "EXP-036 AutoImageProcessor, use_fast=False, 384 px",
+      "feature": "vision pooler_output under FP16 autocast, L2-normalized in FP32",
+      "width": 1152,
+      "batch": 16,
+      "license_flag": "permissive"
+    },
+    "E2": {
+      "kind": "metaclip2",
+      "model": "facebook/metaclip-2-worldwide-huge-quickgelu",
+      "revision": "c139061af7b10fdb2e754b60d2b1182a3d5526c2",
+      "license": "CC-BY-NC-4.0",
+      "weights_sha256": {
+        "model-00001-of-00002.safetensors": "613cf23d7b12306a69ce77ece08379275af188c6cb46d5502a8e0e307c2dfcfb",
+        "model-00002-of-00002.safetensors": "41a5a3fe8de6fa1c1157b729a8263870182cb7625e7af3a25ba6a60d616d6a83"
+      },
+      "metadata_git_blobs": {
+        "config.json": "6367ff0fddb6efde80716f087df767dcc105dd30",
+        "preprocessor_config.json": "6b87f9bc7511073f32189607eaf7d534529b025d",
+        "model.safetensors.index.json": "fc4c68b049959b528cf4c205aa35a5ede27147cd"
+      },
+      "processor": "CLIPImageProcessor, use_fast=False, shortest edge 224 then 224 center crop",
+      "feature": "MetaClip2Model.get_image_features (projected image embeds, FP16 weights), L2-normalized in FP32",
+      "width": 1024,
+      "batch": 32,
+      "license_flag": "non_commercial"
+    },
+    "E3": {
+      "kind": "qwen3_vl_embedding",
+      "model": "Qwen/Qwen3-VL-Embedding-2B",
+      "revision": "9f2f7e710d6d81056aa5c0a4f04764fec6bb7bda",
+      "license": "Apache-2.0",
+      "weights_sha256": {
+        "model.safetensors": "c73fa9caeddeb3ff831d46c085a7a5708343248ca777e90f2d486964464509c1",
+        "tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
+      },
+      "metadata_git_blobs": {
+        "config.json": "e426469143f8255335f039fa32c959584558d1cc",
+        "preprocessor_config.json": "0dfe4c69669474dcbc3a9cb2880759b51c888973",
+        "video_preprocessor_config.json": "e32b1d90356f74457edbfca27aa1e121dab7cdc7",
+        "tokenizer_config.json": "1d4fba2de0e94e8f97e08927cfb7d084160c2880",
+        "chat_template.jinja": "a0b161f8af53a32ce7e659103babce500990a863",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "added_tokens.json": "b54f9135e44c1e81047e8d05cb027af8bc039eed",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+      },
+      "official_usage": "scripts/qwen3_vl_embedding.py at the pinned revision: system message carries the instruction, user message holds one image with min/max pixels, apply_chat_template(add_generation_prompt=True), qwen_vl_utils.process_vision_info(image_patch_size=16), processor(do_resize=False, padding=True, padding_side right), last non-padding token of last_hidden_state, L2 normalization",
+      "instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+      "min_pixels": 4096,
+      "max_pixels": 262144,
+      "max_length": 8192,
+      "dtype": "float16",
+      "attention": "sdpa",
+      "width": 2048,
+      "batch": 8,
+      "license_flag": "permissive"
+    },
+    "V2": {
+      "kind": "qwen3_vl_embedding",
+      "official_usage": "scripts/qwen3_vl_embedding.py at the pinned revision: system message carries the instruction, user message holds one image with min/max pixels, apply_chat_template(add_generation_prompt=True), qwen_vl_utils.process_vision_info(image_patch_size=16), processor(do_resize=False, padding=True, padding_side right), last non-padding token of last_hidden_state, L2 normalization",
+      "instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+      "min_pixels": 4096,
+      "max_pixels": 262144,
+      "max_length": 8192,
+      "dtype": "float16",
+      "attention": "sdpa",
+      "model": "Qwen/Qwen3-VL-Embedding-8B",
+      "revision": "2c4565515e0f265c6511776e7193b22c0968ddc7",
+      "weights_sha256": {
+        "model-00001-of-00004.safetensors": "79ef275ec5f751d5fb59357c00d473268f9fd74abf5e38aa30137d268e7733c4",
+        "model-00002-of-00004.safetensors": "a4da61f512e84fc0f0b80bcb7bcc5137eb3bf25b658a7d55f84f4056078545f0",
+        "model-00003-of-00004.safetensors": "7fb17cf8f06d6fe5aaacf114e85c4e6d8318799f24b517f50d1ec154a8d47007",
+        "model-00004-of-00004.safetensors": "000213b6d1d03ed9023fac23716da51ec4c5be221a04526c2f732d31d8fed1f5",
+        "tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a"
+      },
+      "metadata_git_blobs": {
+        "added_tokens.json": "b54f9135e44c1e81047e8d05cb027af8bc039eed",
+        "chat_template.jinja": "a0b161f8af53a32ce7e659103babce500990a863",
+        "config.json": "bbc95092cb9d1bccc2e2205eeaa2625bc385b59b",
+        "merges.txt": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+        "model.safetensors.index.json": "8adc862dba2582b08afd3679524c100eb042f57b",
+        "preprocessor_config.json": "a1352efedad1e881d73ea4d9f30d9ae6a149dd63",
+        "special_tokens_map.json": "ac23c0aaa2434523c494330aeb79c58395378103",
+        "tokenizer_config.json": "1d4fba2de0e94e8f97e08927cfb7d084160c2880",
+        "video_preprocessor_config.json": "e32b1d90356f74457edbfca27aa1e121dab7cdc7",
+        "vocab.json": "4783fe10ac3adce15ac8f358ef5462739852c569"
+      },
+      "width": 4096,
+      "batch": 4,
+      "placement": "two_gpu",
+      "max_memory_gib": 14,
+      "environment": "main",
+      "input": "E3's exact formatting, instruction and pixel limits (EXP-039 E5); only the model size changes",
+      "numerics": "FP16 forward in eval mode under inference_mode; pooling and L2 normalization in FP32; full dimension (no MRL truncation)",
+      "download_bytes": 16305635135,
+      "license": "Apache-2.0",
+      "license_flag": "permissive",
+      "license_verbatim": "license: apache-2.0",
+      "license_source": "model card metadata at the pinned revision (the repository has no LICENSE file)",
+      "card_license": "apache-2.0",
+      "readme_git_blob": "ee9692d0e176afb06792f0391845ec2ddb93ce5e"
+    }
+  },
+  "environments": {
+    "main": {
+      "locks": [
+        "requirements-exp035-kaggle.lock.txt",
+        "requirements-exp036-kaggle.txt",
+        "requirements-exp038-kaggle.txt"
+      ],
+      "lock_text_sha256": {
+        "requirements-exp035-kaggle.lock.txt": "4ee8460567f6c69a71890277dbe09dbb1f1ed2605810ac1004bbcfffb830ba2f",
+        "requirements-exp036-kaggle.txt": "09b159b45113e7a40c4172fb3acd9be632807eb54af451e24a5e74f097d9672a",
+        "requirements-exp038-kaggle.txt": "02c1ca90b2712677de008847a084153ac3ed4924215806e50ac8d0d0f8192f07"
+      },
+      "packages": {
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "transformers": "4.57.6",
+        "tokenizers": "0.22.2",
+        "numpy": "2.2.6",
+        "pillow": "11.2.1",
+        "safetensors": "0.8.0",
+        "huggingface-hub": "0.36.0",
+        "accelerate": "1.6.0",
+        "qwen-vl-utils": "0.0.14"
+      }
+    }
+  },
+  "reuse": {
+    "V2": {
+      "rows": 1656,
+      "width": 4096,
+      "source": "EXP-041 full run, results ZIP",
+      "files_sha256": {
+        "exp041/features/V2/features.npz": "5dddf2dfb071c7ddea640e29125756b7680753402a0a14a132791b1e2de5185a",
+        "exp041/features/V2/seal.json": "670b1f0ae52f4e8963a26f54501bf63c34bcd3d497948e9858d50e52ab755b69",
+        "exp041/p2_oof.csv": "6455467cd2514c6d770924bae9a88594b81a5c3ae3b43754bc9a2bd2d2143786",
+        "exp041/development_predictions.csv": "9168e85c2b8014f5ae827f5885efe7494fd3196a08044ef6cfa8fbf6f3d91e0c",
+        "exp041/run.json": "4341a4f5b4adc602096a56b403860d406e10a576c033905d7d600cdff08b1026"
+      },
+      "rule": "never re-extracted; verified at Validate (seal hash, file hashes, keys, shape, unit norm)"
+    },
+    "exp041_results_zip_sha256": "69b6083bd26729a66ec999c1fde880fcfac322e4778219553b0775c78873f241"
+  },
+  "candidates": {
+    "C2": [
+      "E1",
+      "E2",
+      "E3"
+    ],
+    "K1": [
+      "V2"
+    ],
+    "K2": [
+      "E3",
+      "V2"
+    ],
+    "M0": [
+      "E3"
+    ]
+  },
+  "selectable": [
+    "K1",
+    "K2"
+  ],
+  "diagnostic_only": [
+    "M0"
+  ],
+  "gate": {
+    "reference": "C2",
+    "rule": "score-first plus a bootstrap guard (owner, 2026-12-02)",
+    "minimum_fold_wins": 3,
+    "maximum_log_loss_delta": 0.001,
+    "bootstrap_lower_bound_above": 0.0,
+    "tie_tolerance": 0.0005,
+    "simplicity": [
+      "K1",
+      "K2"
+    ],
+    "accepted_if": "filtered Contrast delta > 0; >= 3/5 filtered fold wins; full Contrast delta >= 0; Macro Log Loss delta <= +0.001 bits in both scopes; filtered painting-paired bootstrap 95% lower bound > 0",
+    "report_only": [
+      "5% trim",
+      "M0",
+      "per-language deltas",
+      "Development"
+    ],
+    "bootstrap_seed": 204201,
+    "bootstrap_draws": 20000,
+    "trim_fraction": 0.05,
+    "why_the_guard": "K1 and K2 were chosen after seeing EXP-041 P2 data (post-hoc mixes)"
+  },
+  "diagnostic_seed": 204202,
+  "smoke": {
+    "images": 32,
+    "passes": 2,
+    "maximum_pass_difference": 0.001
+  },
+  "live_check": {
+    "arm": "V2",
+    "maximum_abs_difference": 0.001,
+    "decides": "original_batches",
+    "rule": "V2 split over both T4s, loaded and run live, must reproduce the sealed EXP-041 V2 Development rows within the EXP-041 tolerance when each Development image is embedded inside its original EXP-041 batch (same neighbours, batch 4); otherwise NO_GO (LIVE_FEATURE_MISMATCH), with every report still written",
+    "why": "measured on the RTX 4060 with the 2B and the same code (runs/exp042/local_batching.json): identical batches repeat bitwise, but batch composition alone moves embeddings by up to 1.65e-3, above 1e-3; owner decision 2026-12-02",
+    "evaluation_day_batches": {
+      "order": "image name (the official image file name), ascending",
+      "batch": 4,
+      "role": "report only: the Development images embedded the way Evaluation day will (only themselves, sorted by image name, batch 4); reported as embedding differences and as the change in Development Contrast of K1, K2, B2(K1) and B2(K2) when these features replace the sealed ones",
+      "negligible_below": 0.001,
+      "above": "warning flag only; it does not block the decision"
+    }
+  },
+  "v2_replay": {
+    "rule": "the V2 head's P2 OOF and Development predictions must replay EXP-041 within the probability tolerance, and exactly on Kaggle (the same platform)",
+    "exact_on": "kaggle"
+  },
+  "parallel": {
+    "max_gpus": 2
+  },
+  "disk": {
+    "reserve_bytes": 4000000000,
+    "rule": "a snapshot is downloaded when needed; if the scratch disk is short, idle EXP-041 snapshots are removed and downloaded again when needed"
+  },
+  "chunk_items": 64,
+  "evaluation_day_images": 342,
+  "dependencies": {
+    "Fixed Ridge": "CLIP ViT-B/32 (openai/clip-vit-base-patch32), SigLIP2-Base and CLIP ViT-L/14 image features (configs/st3.json, configs/competition_track1.json)",
+    "CS-CVA-3": "EXP-036 SigLIP2 So400m with a rank-32 vision LoRA, three seeds (SigLIP2 Apache-2.0 per docs/exp036_kaggle.md)",
+    "C6": "EXP-037 Qwen3-VL-4B with SigLIP2 (Qwen permission for ST3 unconfirmed: UNCONFIRMED_QWEN_ST3)",
+    "E2": "MetaCLIP 2 worldwide, CC-BY-NC-4.0 (used by C2, the reference, and by the incumbent)",
+    "K1": "Fixed Ridge + V2 only: no E1/E2, so no CC-BY-NC MetaCLIP 2 in the K1 core; B2(K1) still uses CS-CVA-3 and C6 as listed"
+  },
+  "replay_tolerance": {
+    "note": "Cross-platform R0 replay (Windows-built references, Linux Kaggle). Each threshold is about 4x or more above the measured Linux-Windows difference.",
+    "probability": 2e-05,
+    "pooled": 1e-06,
+    "heads": 0.0001,
+    "bank": 0.0001
+  },
+  "blends": {
+    "B1_cscva_weight": 0.25,
+    "B2_c6_weight": 0.2
+  },
+  "mix": {
+    "fixed_ridge_weight": 0.5,
+    "arm_mean_weight": 0.5,
+    "formula": "round6(0.5 * FixedRidge + 0.5 * mean(arms)) in probability space; FixedRidge is the Track 1 nested-rounded 0.25/0.25/0.50 blend"
+  },
+  "similarity": {
+    "candidates": "Fixed Ridge's image encoders plus the candidate's image encoders; each block L2-normalized, concatenated and divided by sqrt(number of blocks)",
+    "R0": "original frozen space: concat(SigLIP2-Base, CLIP-L) / sqrt(2)"
+  },
+  "budget": {
+    "session_hours": 10.5,
+    "persistence_reserve_seconds": 1200,
+    "forecast_margin": 1.15,
+    "progress_interval_seconds": 900,
+    "mandatory": [
+      "R0",
+      "C2_replay",
+      "V2_replay"
+    ],
+    "on_forecast_over": "stop before the live check and report (no protocol shrinking)"
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "torch": "2.7.1+cu126",
+    "transformers": "4.57.6",
+    "qwen_vl_utils": "0.0.14",
+    "openblas_coretype": "Haswell",
+    "ridge_threads": 2
+  },
+  "references": {
+    "base_inputs_zip_sha256": "eaf16b9301cb131fbdf61a1b86fb191d3617b2141e39398f0c3b12bcf57ffce2",
+    "base_manifest_sha256": "026720f406c02236aeaf5bfdc806853816323b66267f81f0e3e2dbbfe1ce7e0e",
+    "p2_protocol_sha256": "869b2fe227fb614d83827d8124a80bd02c5f7677482bf64ae7098856b9c70eed",
+    "p2_pairs_sha256": "50798ddac6d9bda709c53b0ab7fc5ff2bfc6fbc33a4e581c1ab5c45f94d57534",
+    "track1_oof_sha256": "d57d56b83cb3fb68caccea2ed5762dd5938a0db024580085f86f72ccfea2930d",
+    "track1_metrics_sha256": "1aa52db94f65d5173bc46d6818e9ed1bcadebfcac0d218288c41462d09c62c45",
+    "track1_inner_oof_sha256": {
+      "1": "5e412a1261745e37918a5391a89ec1a30d9629cd41ec33826e7a31c0bcc86808",
+      "2": "ae0b3e5224df1a0f201c4f588a9ddd531bd5c24a0988a950b71eda0e302be14f",
+      "3": "ffccbead293d32977c6e30d13913e949699f863907c46f35cdbb27167012d02e",
+      "4": "46ee1bba38e5de317a466af24cef10bea3b9daaa36b7b359cea68698cc9efdf5",
+      "5": "83c2d4277e9a88defef7e47fa8a02efc7f90d63dd7004561a2ecfb6d4747b873"
+    },
+    "fixed_manifest_sha256": "1d211fc70c27d5ababaf6b7f05afa75c498854c4201b6039e333891d5016185a",
+    "exp037_c6_standalone_csv_sha256": "b84b8ae699492d9b53427554acf2c96601e77202a3133d467cd1c423458a5adc",
+    "exp037_results_zip_sha256": "852154e257a198f575dde6d47475aa80588aa48348b50792d47e34603bacb194",
+    "exp036_results_zip_sha256": "9c89585579a2af68e8589027d9f1269c1192bd4bf9373c99984f3e61fe554aa1",
+    "corrected_oof_sha256": "fc8273e3a05438f2058d41d47e5743102afd6b450cc86beb6c2b049bde3095fd",
+    "corrected_metrics_sha256": "7ba632ec0abf487e26b02ca8480a30370785458fb3163603c6258739a4ce7199",
+    "training_pair_sha256": "c7cf5585752d451c7ae13f427337a37cbe9c20ae0b28c7f686afed87a57a3e69",
+    "fixed_heads_sha256": "9105a0623867916c046dfd3ec4e1fa9fb6854c2d69068570c3b169bf47c89e76",
+    "corrected_bank_sha256": "e2cd9dd4ca3acc67320e8165279b1c2d8b36010c7c64dd12759e786163c4f08e",
+    "fixed_dev_zip_sha256": "d77f1bf6881afef898a73ea2a6d41c218dfccbd735295d8017509e3e09069b24",
+    "corrected_dev_zip_sha256": "39db05b31bb37a82c327a55c0d981af73db957e7133377308200218dfc67f958",
+    "exp036_standalone_zip_sha256": "d4feaa9dc09422eb78bf530b3cf9d36a6c76bcc2fc8e5cc50f57be5acdb25df1",
+    "exp036_ensemble_zip_sha256": "bd6752c9a8a60f7c3754053afe11eec0187172838e9c67d43880b9c41fb5b274",
+    "exp037_original_blend_zip_sha256": "b50861a1414fd863b4293bb6a8b3dd336bd6f2bc9071f8e20559b2774f4e1f33",
+    "caption_targets_sha256": "1df461afd51011e37a6b9af1e34e20c9d2983b4e5606fe2130bc2739b4b41cb8",
+    "exp038_results_zip_sha256": "b80e7cda21ee9381b947c2a1707742d4bbf7dff44c864130185b71ccefbe9e09",
+    "exp038_carried_sha256": {
+      "run": "ba8847642d621a21a5e34a19c4611991b313968283a17a120d20d4a26f626248",
+      "p2_oof": "26639b401a161fe0e16572239c0d32ec752bf8a1a8cfc3e08de917021d7b00be",
+      "development_predictions": "19fdeacd0e1fb1bf7d83c849f72685144468909c0829fcbb94f4680077da2a60",
+      "cscva3_zip": "432d27553d1324192394fde4b3f4795aa79a81245d1ecb343e28d17b83e96867",
+      "incumbent_zip": "62093a31da2cd1d864bad7b7818adf082524c09180e75ca0953d5177250ee4e6",
+      "feature_E1_features.npz": "bbd96e7b8e858503e8d8742d32067bc48d93dd2c91e0f5e00649d8330b1e4ad8",
+      "feature_E1_seal.json": "2bb21e68be693728204c622e67b8aa63e36942f22788dd6a90d06b4de2a34b71",
+      "feature_E2_features.npz": "633278e1fad03442eddb1487de7ec4c0edf5d591388a6107ef966f25bf4d8b93",
+      "feature_E2_seal.json": "94ae8799d53d3f6cfd6ed28cce7911c16a27149997ed83f78a8e30a4365eda1f",
+      "feature_E3_features.npz": "08e304af79397bc14d88b93e3069485b39e5cae1d04a8afb84e52e238572c681",
+      "feature_E3_seal.json": "daf117ea59cebebd9365b4566f5cf1df959506fd4b067f90319db9e946334e37"
+    },
+    "exp039_overlay_zip_sha256": "4e918a8c44b6f762ee33420e61ad4f47a3fff33de82d31b4197471e88ba1ed36",
+    "exp039_overlay_manifest_sha256": "1ebcfca80a6e0eea5387be22bd4017b4b9807aa012395a67a78fce20fae9cad0",
+    "exp040_overlay_zip_sha256": "67da6ed0414d956c57cbbb26fda1f769ce6bdaa4d916f7fb050ee162a8a4e575",
+    "exp040_overlay_manifest_sha256": "aeb95714aed330c5b3e421e7546f984c428c65fa39adc792cc3cb2ad1690b10e",
+    "exp041_overlay_zip_sha256": "9dcc82ae90cf52ce4922c7de4f16862f688ad30ea2c9feaa5268075b20212b68",
+    "exp041_overlay_manifest_sha256": "7e7e25f321d56bab95517dcb2a18c3b55ad5dae9a5446890e8dc0c392bd655e9"
+  },
+  "test_like_excluded": [
+    "English",
+    "Arabic",
+    "Chinese"
+  ]
+}
