@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Linux CPU preflight of the exact Kaggle upload ZIP (docs/experiment_workflow_standard.md, pre-upload checklist).
 #
-# Usage: scripts/linux_preflight.sh OVERLAY_ZIP HANDOFF_JSON BASE_ZIP_OR_DIR OUTPUT_DIR [exp038|exp039|exp040|exp041|exp042]
+# Usage: scripts/linux_preflight.sh OVERLAY_ZIP HANDOFF_JSON BASE_ZIP_OR_DIR OUTPUT_DIR [exp038|exp039|exp040|exp041|exp042|exp043]
 # Needs Docker (or run scripts/linux_preflight.py directly inside WSL / a Linux machine with the CPU lock).
 set -euo pipefail
 
 if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
-  echo "usage: $0 OVERLAY_ZIP HANDOFF_JSON BASE_ZIP_OR_DIR OUTPUT_DIR [exp038|exp039|exp040|exp041|exp042]" >&2
+  echo "usage: $0 OVERLAY_ZIP HANDOFF_JSON BASE_ZIP_OR_DIR OUTPUT_DIR [exp038|exp039|exp040|exp041|exp042|exp043]" >&2
   exit 2
 fi
 for path in "$1" "$2" "$3"; do

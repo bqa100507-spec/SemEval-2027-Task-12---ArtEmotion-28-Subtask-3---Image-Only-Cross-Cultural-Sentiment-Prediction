@@ -44,12 +44,36 @@ def validate_archive(path, dev):
             return _read_predictions(handle, dev)
 
 
-def pack(path, destination, dev):
+# Deterministic archives (EXP-043): the same predictions always give the same ZIP bytes. Before EXP-043 the
+# member carried the write time, so re-deploying identical predictions changed the ZIP hash.
+FIXED_DATE_TIME = (1980, 1, 1, 0, 0, 0)
+FIXED_MODE = 0o100644  # regular file, rw-r--r--
+COMPRESS_LEVEL = 6
+
+
+def member_info(name, *, date_time=FIXED_DATE_TIME, mode=FIXED_MODE):
+    """A ZipInfo with every platform- and time-dependent field fixed."""
+    info = zipfile.ZipInfo(name, date_time=tuple(date_time))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3  # Unix, on every platform (Windows would otherwise write 0)
+    info.external_attr = mode << 16
+    return info
+
+
+def write_zip(destination, members, *, date_time=FIXED_DATE_TIME, mode=FIXED_MODE):
+    """Write ``members`` ({name: bytes}) sorted by name, with fixed time, permissions and compression."""
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=COMPRESS_LEVEL) as archive:
+        for name in sorted(members):
+            archive.writestr(member_info(name, date_time=date_time, mode=mode), members[name])
+
+
+def pack(path, destination, dev, *, date_time=FIXED_DATE_TIME, mode=FIXED_MODE):
+    """Validated top-level predictions.csv ZIP. ``date_time``/``mode`` exist only to rebuild a legacy archive."""
     frame = read_predictions(path, dev)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as scratch:
         staged = Path(scratch) / "submission.zip"
-        with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.writestr(FILENAME, frame.to_csv(index=False, lineterminator="\n"))
+        write_zip(staged, {FILENAME: frame.to_csv(index=False, lineterminator="\n").encode("utf-8")},
+                  date_time=date_time, mode=mode)
         validate_archive(staged, dev)
         staged.replace(destination)

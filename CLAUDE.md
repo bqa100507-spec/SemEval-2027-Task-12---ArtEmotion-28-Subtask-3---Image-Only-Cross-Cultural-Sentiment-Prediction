@@ -6,7 +6,8 @@
 
 ## Where the latest work is (updated 2026-12-03)
 
-- **EXP-042** (V2-centred blend, closed ACCEPTED, K1) is the worktree `runs/exp042/review/` on `codex/exp042-v2-blend`, branched from the EXP-041 closure `3db2c42`. It is the newest branch; read its `docs/project_state.md` and `reports/exp042_final.md`.
+- **EXP-043** (B2 wrapper on P2, prepared, not run) is the worktree `runs/exp043/review/` on `codex/exp043-wrapper-p2`, branched from the EXP-042 tip `212c24d`. It is the newest branch; read `docs/exp043_kaggle.md` and `configs/exp043.json`.
+- **EXP-042** (V2-centred blend, closed ACCEPTED, K1) is the worktree `runs/exp042/review/` on `codex/exp042-v2-blend`, branched from the EXP-041 closure `3db2c42`. Read its `docs/project_state.md` and `reports/exp042_final.md`.
 - The root checkout is on `codex/exp035-qwen3-cultural-residual` (2026-11-22) and is **stale**.
 - EXP-037 is the worktree `runs/exp037/review/` on `codex/exp037-progressive-joint-adaptation` at `bcc8d846508428ac5d3e2231af49462ada00faa5`, open PR #44 (not merged).
 - **EXP-041** (multi-family VLM-embedding ensemble, closed NO_GO) is the worktree `runs/exp041/review/` on `codex/exp041-vlm-embedding-ensemble`, branched from `codex/exp040-e3-lora` at `cde2715` (draft PR #51, not merged). Read its `docs/project_state.md` and `reports/exp041_final.md`.
@@ -32,5 +33,5 @@
 
 - Do not start Kaggle/Colab GPU runs. Development gold is scorer-only. Never use hidden Evaluation labels or external annotations of evaluation artworks.
 - Export validated ZIPs for every completed fit, but never upload to Codabench.
-- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), and push only on an explicit owner request.
+- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042) or the EXP-043 draft PR, and push only on an explicit owner request.
 - The owner plans to reuse the Track 3 model plus an adapter for Track 2 later; not started.

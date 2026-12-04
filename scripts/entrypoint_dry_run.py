@@ -267,9 +267,89 @@ def fake_exp041_child(command, body, settings):
             "gpu": ["Tesla T4"] * len(devices), "gpus": body["gpus"], "dry_run": True}
 
 
+# EXP-043's GPU child body: fake outputs in the real child's layout, built with the real fold and leakage code.
+
+EXP043_RATES = {"CSCVA": 6.0, "C6": 2.11, "C6_8B": 1.1}  # paintings/s; fakes (C6 from the EXP-037 measured rate)
+
+
+def _fake_fold_frame(gold, fold, component, seed):
+    """Held-out probabilities for one fold: shrunken observed rates plus seeded noise (a fake, never scored)."""
+    from st3 import exp043 as plan
+    from st3.data import KEYS
+
+    keys = gold.loc[gold.fold.eq(fold), [*KEYS, "k", "n"]].sort_values(KEYS, ignore_index=True)
+    import numpy as np
+
+    rng = np.random.default_rng([int(fold), int(seed or 0), len(component)])
+    noise = rng.normal(scale=.08, size=len(keys))
+    p = (.6 * keys.k / keys.n + .2 + noise).clip(.01, .99).round(6)
+    train = gold.loc[gold.fold.ne(fold), [*KEYS, "k", "n"]].sort_values(KEYS, ignore_index=True)
+    leakage = plan.assert_fold_clean(fold, gold, train, train, train.painting.unique(), train.painting.unique())
+    return keys[KEYS].assign(p_positive=p.to_numpy()), leakage, train
+
+
+def fake_exp043_child(command, body, settings):
+    """Recorded-shape fake for ``scripts/exp043_child.py``: fold jobs write heldout.csv/train.json exactly where the
+    real child writes them, after the real fold split and leakage assertion; smokes return measured-shape rates."""
+    import numpy as np
+    import pandas as pd
+
+    from st3.exp036_io import write
+
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    calls = Path(settings["calls"])
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"command": command, "fold": body.get("fold"), "seed": body.get("seed"), "visible_devices": visible,
+         "offline": os.environ.get("HF_HUB_OFFLINE"), "pid": os.getpid()}), encoding="utf-8")
+    failure = (settings.get("fail") or {}).get(command)
+    if failure:
+        raise RuntimeError(failure)
+    rates = EXP043_RATES | (settings.get("rates") or {})
+    gold = pd.read_csv(body["gold"], dtype={"painting": str, "language": str})
+    if command == "captions":
+        folder = Path(body["folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        np.savez(folder / "raw.npz", total=np.zeros((1, 2), np.float32), counts=np.ones(1),
+                 painting=np.asarray(["x"]), language=np.asarray(["x"]))
+        receipt = {"reproduction": {"bitwise": True, "mask_equal": True, "max_abs_difference": 0., "min_cosine": 1.,
+                                    "target_pairs": 1, "sealed_target_pairs": 1}, "dry_run": True}
+        write(folder / "captions.json", receipt)
+        return receipt
+    if command in ("cscva_fold", "c6_fold"):
+        component = "CSCVA" if command == "cscva_fold" else "C6"
+        frame, leakage, train = _fake_fold_frame(gold, int(body["fold"]), component, body.get("seed"))
+        quality = (settings.get("quality") or {}).get(component)
+        if quality is not None:  # Tests: a deliberately implausible component.
+            frame = frame.assign(p_positive=np.full(len(frame), quality))
+        folder = Path(body["folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(folder / "heldout.csv", index=False, lineterminator="\n", float_format="%.6f")
+        receipt = {"component": component, "fold": int(body["fold"]), "seed": body.get("seed"),
+                   "training_paintings": int(train.painting.nunique()), "held_out_pairs": len(frame),
+                   "leakage": leakage, "dry_run": True}
+        write(folder / "train.json", receipt)
+        return receipt
+    fold = int(body["fold"])
+    paintings = int(gold.loc[gold.fold.ne(fold), "painting"].nunique())
+    label = {"smoke_cscva": "CSCVA", "smoke_c6": "C6", "probe_c6_8b": "C6_8B"}[command]
+    if label == "C6_8B" and settings.get("fits_8b") is False:
+        return {"component": label, "fold": fold, "fits_one_gpu": False, "microbatch": None,
+                "failure": "CUDA OOM while loading (fake)", "dry_run": True}
+    passes = int(body.get("passes", 2))
+    width = 8
+    return {"component": label, "fold": fold, "steps": int(body["steps"]), "microbatch": 4,
+            "effective_paintings": width, "seconds_per_step": width / rates[label],
+            "paintings_per_second": rates[label], "training_paintings": paintings, "fits_one_gpu": True,
+            "max_loss_difference": 0. if passes == 2 else None, "max_weight_difference": 0. if passes == 2 else None,
+            "bitwise": True if passes == 2 else None, "passes": passes, "finite": True,
+            "peak_allocated_bytes": 4_200_000_000, "peak_reserved_bytes": 4_600_000_000,
+            "total_memory_bytes": 15_828_320_256, "dry_run": True}
+
+
 def child_settings():
     value = os.environ.get(CHILD_ENV)
     return json.loads(value) if value else None
 
 
-__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "child_settings", "pinned_packages", "nvidia_smi"]
+__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "fake_exp043_child", "child_settings", "pinned_packages", "nvidia_smi"]
