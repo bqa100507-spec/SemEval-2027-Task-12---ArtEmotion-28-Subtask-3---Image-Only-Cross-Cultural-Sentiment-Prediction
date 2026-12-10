@@ -1,6 +1,6 @@
 # EXP-043 Kaggle handoff — the B2 wrapper on P2
 
-Status at handoff: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-03
+**Closed NO_CHANGE (2026-12-10):** one Run All completed; see [the final report](../reports/exp043_final.md). Status at handoff: **prepared, not run.** The owner approved implementation, tests and packaging on 2026-12-03
 (`runs/exp043/claude_code_prompt.md`). No Kaggle run has started.
 
 ## What runs
