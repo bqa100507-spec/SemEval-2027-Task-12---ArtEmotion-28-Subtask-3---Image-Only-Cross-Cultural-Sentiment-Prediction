@@ -7,6 +7,25 @@ The project pins organizer commit `cf7cc444cf56617f3b8417497c6930ad172c5c99`. Th
 - Keep the official evaluation phase separate. The organizers exclude English, Arabic and Chinese from evaluation-phase ST3 because the original ArtELingo release exposes their annotations for those paintings. Codabench permits pretrained image and language models and the use of captions from training annotations during training. It prohibits evaluation-painting annotations from every outside source and requires citation of each external resource. This baseline uses the official train split and the organizers' CLIP checkpoint. [Codabench Data page](https://www.codabench.org/competitions/18468/)
 - Development submissions are visible to the team. The ST3 evaluation submission locks on 16 January 2027 at 23:59 UTC, before the other subtasks' inputs can reveal responses. Only the final evaluation submission counts for the ranking. Teams use one account and membership is fixed once evaluation begins. A system description paper is required for official ranking. [Codabench Evaluation and Terms pages](https://www.codabench.org/competitions/18468/)
 
+## Organizer ruling on LLMs and additional data (issue #2, 2026-12-07)
+
+The organizers answered the project's issue #2 on 2026-12-07 and closed it. The rules are in the README FAQ: [Can I use LLMs or additional data?](https://github.com/artemotion-28/artemotion-28#can-i-use-llms-or-additional-data)
+
+1. **Original ArtELingo / ArtEmis annotations are allowed.** The Evaluation system must use no annotation, from any source, of a painting in `phase_inputs/test/`. Annotations of all other paintings are fine, including the competition train and val paintings.
+2. **In the Evaluation phase, teams may train on train + val.**
+3. **No list of evaluation IDs is published in advance.** `phase_inputs/test/st3_test.csv` (released 10 January) lists every evaluation painting. Filter external annotations against it before training.
+4. **Unlabeled images may be used,** including the evaluation images (for example, for self-training).
+5. **Pretrained VLMs, frozen or fine-tuned, are allowed** when ST3 inference uses only the image and the target language. There is no limit on the number or size of models. Organizers may request code.
+
+What this changes for the project:
+- `UNCONFIRMED_QWEN_ST3` is resolved: it becomes **`CONFIRMED_ELIGIBLE (organizer ruling 2026-12-07)`**. New ZIPs carry the new label. Archived ZIPs, manifests and receipts keep the label they were written with.
+- A VLM-free fallback is no longer required. The EXP-036 ensemble and Corrected Ridge remain documented as historical fallbacks.
+- **January pipeline requirement:**
+  - It must accept an arbitrary pair list, including decoy pairs, in any order.
+  - It must give the real pairs the same predictions whatever else is in the list.
+  - The same input must give the same output.
+  - `tests/test_january_pairs.py` checks this on CPU. It feeds a shuffled list with synthetic decoy pairs (new paintings, and real paintings in a language they lack) through `deploy_exp042.py infer` and `deploy_exp043.py compose`.
+
 ## Scoring
 
 - **Cultural Contrast** averages per-painting Pearson correlations between predicted and observed positive shares across supplied languages. A painting needs at least three scored languages and nonconstant gold shares. For eligible paintings, constant predictions score zero. Paintings contribute equally.

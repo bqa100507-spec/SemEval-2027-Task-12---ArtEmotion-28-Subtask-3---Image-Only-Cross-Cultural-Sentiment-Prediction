@@ -15,7 +15,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          # The entrypoint dry-run tests (EXP-040 on) check the pinned Kaggle runtime: Python 3.12.10.
+          python-version: '3.12.10'
       - name: Install test dependencies
         run: python -m pip install $(sed -nE '/^(numpy|pandas|Pillow|pytest|scikit-learn|scipy|threadpoolctl|joblib)==/p' requirements.txt)
       - name: Install pinned CPU Torch for caption student tests
