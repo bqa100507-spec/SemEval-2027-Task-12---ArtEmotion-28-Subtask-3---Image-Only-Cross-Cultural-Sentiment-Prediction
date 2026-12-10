@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import hashlib
 import json
 import shutil
 import sys
@@ -637,4 +638,7 @@ def test_committed_config_protocol():
     assert config["smoke"]["steps"] == 16 and config["smoke"]["fold"] == 1
     assert len(config["worker_pins"]["files_sha256"]) == 19
     for rel, digest in config["worker_pins"]["files_sha256"].items():
-        assert sha(ROOT / rel) == digest, rel
+        # The pins hash the EXP-037 base runtime, packaged from a Windows (CRLF) checkout; CI checks out LF.
+        raw = (ROOT / rel).read_bytes()
+        crlf = raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        assert digest in (sha(ROOT / rel), hashlib.sha256(crlf).hexdigest()), rel
