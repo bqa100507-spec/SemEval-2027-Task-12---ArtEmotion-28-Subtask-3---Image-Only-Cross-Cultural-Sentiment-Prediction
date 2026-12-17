@@ -73,6 +73,12 @@ paintings/s on one T4, times the EXP-043 real/forecast calibration 1.112; margin
 
 Per job: about 12,155 s per fold and 17,280 s for the full job. **Expected: two sessions (A+B).** The smoke decides.
 
+**Sensitivity.** Session A must fit two folds per T4 (2 × fold × 1.15 plus fixed stages within 36,600 s), which needs
+a measured stage-C rate of about **1.35 paintings/s** or more (EXP-043 probe: 1.58). The entrypoint dry run uses a
+deliberately slower fake rate (1.27): there A fits only one fold per T4 and the forecast reports
+`A+B (B does not fit either: stop)`. If the real smoke reports that, do not start Session A; bring the smoke receipt
+back for an owner decision (a third session or fewer jobs is a protocol change).
+
 1. **Session A** (`SESSION = "A"`): Setup → Validate → Benchmark → folds 1–4. Exports `exp044_session_a.b64` and
    `exp044_session_a.json` (`zip_sha256`).
 2. **Session B** (`SESSION = "B"`): attach the `.b64`, set `SESSION_A_SHA256`. Validate imports it and verifies every
@@ -112,8 +118,13 @@ twice from the same seed (bitwise determinism) → C6-8B inference timing on 32 
   peak 6.66 GB allocated, 7.56 GB reserved; losses finite; fold-1 leakage receipt all zero; the shape check passed
   (4096 / 36); the reused EXP-043 seals passed and the caption targets reproduced bitwise. Its seconds per step
   includes first-step warm-up and is not a throughput figure.
-- `windows_preflight.json`: Windows `cpu-validate` and the entrypoint dry run (ALL, A, A full with fake jobs, B with
-  the Session A import) for the intact ZIP and the recursively expanded layout.
+- `windows_preflight.json`: **PASS** for overlay `a45eab97…` (manifest `a613746c…`, source `b115e13`), both the intact
+  ZIP and the recursively expanded layout. `cpu-validate`: 51 checks, 0 failures; worker pins 20 files; the K1 replay
+  is within tolerance (max |Δ| 5e-6, 0.40 of the threshold; identical to the EXP-043 preflight). Entrypoint dry run
+  (ALL smoke, A smoke, A full with six fake jobs and the Session A export, B smoke with the import): PASS, no problems
+  (intact 3,931 s).
+- `deploy_no_change_compose.json`: `deploy_exp044.py compose --selected-only` on the real Development components (K1
+  `fc81d8bf…`, CS-CVA-3 `432d2755…`, C6-4B `b84b8ae6…`) reproduces `e7a48d8f…` byte for byte.
 - `pre_smoke_forecast.json`.
 
 ## Deployment
