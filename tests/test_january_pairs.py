@@ -164,3 +164,50 @@ def test_b2_compose_ignores_decoys_and_order_and_is_byte_deterministic(deployed,
                              dtype={"painting": str, "language": str})
         theirs = dev[KEYS].merge(theirs, on=KEYS, validate="one_to_one")
         assert np.array_equal(mine.p_positive.to_numpy(), theirs.p_positive.to_numpy()), row
+
+
+def test_exp044_compose_ignores_decoys_and_order_and_is_byte_deterministic(deployed, tmp_path):
+    """The EXP-044 rows (R0 nested, R1..R4 flat with C6-8B) on shuffled pairs with decoys."""
+    import deploy_exp044
+
+    dev = deployed["dev"]
+    real_names = sorted(dev.painting.unique())
+    rng = np.random.default_rng(4401)
+    eight = dev[KEYS].assign(p_positive=np.round(rng.uniform(.05, .95, len(dev)), 6))
+
+    def parts(inputs, names, features, folder):
+        found = infer(deployed, inputs, names, features, folder)
+        found["c6_8b"] = component_zip(dev, eight, inputs, folder / "components", "c6_8b", 3)
+        return found
+
+    plain = parts(dev, real_names, deployed["features"], tmp_path / "plain")
+    noisy_inputs, noisy_names, noisy_features = with_decoys(dev, deployed["features"])
+    noisy = parts(noisy_inputs, noisy_names, noisy_features, tmp_path / "noisy")
+    selection = {"selected_row": "R3", "decision": "CHANGED", "best_sha256": "0" * 64}
+    write(tmp_path / "selection.json", selection)
+
+    def compose(found, inputs, folder, selected_only=False):
+        keys = folder.parent / f"{folder.name}_keys.csv"
+        inputs[KEYS].to_csv(keys, index=False)
+        return deploy_exp044.compose(argparse.Namespace(
+            selection=tmp_path / "selection.json", config=ROOT / "configs/exp044.json", k=found["k"],
+            cscva=[found["cscva"]], c6=found["c6"], c6_8b=found["c6_8b"], keys=keys, output=folder,
+            selected_only=selected_only))
+
+    a = compose(plain, dev, tmp_path / "compose_plain")
+    b = compose(noisy, noisy_inputs, tmp_path / "compose_noisy")
+    c = compose(noisy, noisy_inputs, tmp_path / "compose_again")
+    assert set(a["archives"]) == {"R0", "R1", "R2", "R3", "R4"}
+    assert b["archives"] == c["archives"] and b["best_sha256"] == c["best_sha256"]  # byte-deterministic
+    for row in a["archives"]:
+        mine = predictions(tmp_path / "compose_plain/submissions" / f"exp044_{row}_submission.zip", dev)
+        theirs = pd.read_csv(io.BytesIO(member(tmp_path / "compose_noisy/submissions" / f"exp044_{row}_submission.zip")),
+                             dtype={"painting": str, "language": str})
+        theirs = dev[KEYS].merge(theirs, on=KEYS, validate="one_to_one")
+        assert np.array_equal(mine.p_positive.to_numpy(), theirs.p_positive.to_numpy()), row
+    only = compose(noisy, noisy_inputs, tmp_path / "compose_selected", selected_only=True)
+    assert list(only["archives"]) == ["R3"] and only["best_sha256"] == b["best_sha256"]
+    with pytest.raises(ValueError, match="needs"):
+        deploy_exp044.compose(argparse.Namespace(
+            selection=tmp_path / "selection.json", config=ROOT / "configs/exp044.json", k=noisy["k"], cscva=None,
+            c6=noisy["c6"], c6_8b=None, keys=None, output=tmp_path / "missing", selected_only=True))
