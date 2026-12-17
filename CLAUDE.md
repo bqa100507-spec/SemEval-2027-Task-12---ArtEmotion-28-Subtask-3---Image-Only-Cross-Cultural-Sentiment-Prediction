@@ -4,9 +4,10 @@
 
 `AGENTS.md` holds the data, leakage and inference conventions. Its "Closed research boundary — TASK-024" section is historical: it still says `PRODUCTION = E50+L`. The current incumbent is recorded in `docs/project_state.md` on the newest branch, and that file wins when the two disagree.
 
-## Where the latest work is (updated 2026-12-10)
+## Where the latest work is (updated 2026-12-18)
 
-- **EXP-043** (B2 wrapper on P2, closed NO_CHANGE 2026-12-10) is the worktree `runs/exp043/review/` on `codex/exp043-wrapper-p2`, branched from the EXP-042 tip `212c24d` (draft PR #53, not merged). It is the newest branch; read its `docs/project_state.md` and `reports/exp043_final.md`.
+- **EXP-044** (C6 at 8B, CS-CVA-3 dropped from the wrapper; packaged 2026-12-18, owner `SMOKE_ONLY` next) is the worktree `runs/exp044/review/` on `codex/exp044-c6-8b`, branched from the EXP-043 tip `66f25c3` (draft PR, not merged). It is the newest branch; read its `docs/project_state.md`, `docs/exp044_kaggle.md` and `configs/exp044.json`.
+- **EXP-043** (B2 wrapper on P2, closed NO_CHANGE 2026-12-10) is the worktree `runs/exp043/review/` on `codex/exp043-wrapper-p2`, branched from the EXP-042 tip `212c24d` (draft PR #53, not merged). Read its `docs/project_state.md` and `reports/exp043_final.md`.
 - **EXP-042** (V2-centred blend, closed ACCEPTED, K1) is the worktree `runs/exp042/review/` on `codex/exp042-v2-blend`, branched from the EXP-041 closure `3db2c42`. Read its `docs/project_state.md` and `reports/exp042_final.md`.
 - The root checkout is on `codex/exp035-qwen3-cultural-residual` (2026-11-22) and is **stale**.
 - EXP-037 is the worktree `runs/exp037/review/` on `codex/exp037-progressive-joint-adaptation` at `bcc8d846508428ac5d3e2231af49462ada00faa5`, open PR #44 (not merged).
@@ -19,8 +20,9 @@
 
 - **Organizer ruling (issue #2, 2026-12-07):** pretrained VLMs, frozen or fine-tuned, are allowed when ST3 inference uses only the image and the target language; original ArtELingo/ArtEmis annotations are allowed except for paintings in `phase_inputs/test/` (filter against `st3_test.csv`, 10 Jan); train + val may be used in the Evaluation phase; unlabeled images, including evaluation images, may be used. `UNCONFIRMED_QWEN_ST3` is resolved to `CONFIRMED_ELIGIBLE (organizer ruling 2026-12-07)`; archived ZIPs keep their old label. The January pipeline must accept any pair list, decoys included, deterministically (`tests/test_january_pairs.py`). Details: `docs/competition.md`.
 - **EXP-043 (B2 wrapper on P2): closed NO_CHANGE 2026-12-10; best ZIP unchanged (`e7a48d8f…`).** W0 ≈ K1 alone in Contrast (+0.0002, n.s.); C6 earns weight (+0.20 C6 over K +0.0019, CI > 0), CS-CVA-3 does not. W5 passed every check but the argmax-only rule never evaluated it (recorded flaw; future rules evaluate the best passing row, and gates compare against the bare core). K1r failed. Report `reports/exp043_final.md`, audit `runs/exp043/closure/audit.json`. No successor designed.
-- **Candidate primary: EXP-042 `B2_K1_cscva3`** (best ZIP `e7a48d8f9fa0189dbd1714771fe9f7114985bb5cfcb5c39cb125161b02736d6e`), K1 = round6(0.5 FR + 0.5 V2) + neighborhood correction, inside the same B2 recipe. Local Development 0.479926. **No hosted score yet: the owner uploads it. Promote it to incumbent only after the hosted score is recorded.** Qwen (V2, C6) eligible (ruling 2026-12-07); no MetaCLIP 2 in its core.
-- **Active incumbent until then (previous incumbent after promotion): EXP-038 `B2_C2_cscva3`** = round6(0.80 × round6(0.75 × C2 + 0.25 × CS-CVA-3) + 0.20 × C6), adopted by the owner on 2026-11-27. Owner-reported hosted Dev **0.4737** (#1071328, best ZIP SHA-256 `62093a31da2cd1d864bad7b7818adf082524c09180e75ca0953d5177250ee4e6`), matching local 0.473743. It depends on Qwen (E3, C6), eligible since the ruling; E2 MetaCLIP 2 is CC-BY-NC-4.0.
+- **Active incumbent: EXP-042 `B2_K1_cscva3`** (= EXP-043 W0 = EXP-044 R0; best ZIP `e7a48d8f9fa0189dbd1714771fe9f7114985bb5cfcb5c39cb125161b02736d6e`), owner-reported hosted Development **0.4799 (#1081155)**, local 0.479926. K1 = round6(0.5 FR + 0.5 V2) + neighborhood correction, inside the same B2 recipe. Qwen (V2, C6) eligible (ruling 2026-12-07); no MetaCLIP 2 in its core.
+- **EXP-044 (C6 at 8B; rows R0–R4 without CS-CVA-3): packaged 2026-12-18, not run.** Last selection experiment before the train+val refit (EXP-045, not implemented). Best passing row vs R0, Log Loss guard +0.003 bits; NO_CHANGE keeps `e7a48d8f…`. Handoff `docs/exp044_kaggle.md`.
+- **Previous incumbent: EXP-038 `B2_C2_cscva3`** = round6(0.80 × round6(0.75 × C2 + 0.25 × CS-CVA-3) + 0.20 × C6), adopted by the owner on 2026-11-27. Owner-reported hosted Dev **0.4737** (#1071328, best ZIP SHA-256 `62093a31da2cd1d864bad7b7818adf082524c09180e75ca0953d5177250ee4e6`), matching local 0.473743. It depends on Qwen (E3, C6), eligible since the ruling; E2 MetaCLIP 2 is CC-BY-NC-4.0.
 - **Historical VLM-free fallback (no longer required by the rules): the EXP-036 ensemble** (75% Corrected Ridge + 25% epoch-5 CS-CVA), hosted 0.4703 (#1065924), then Corrected Ridge, then E50+L.
 - EXP-037 original C6 blend: hosted 0.4728 (#1068597), closed.
 - **EXP-039 (VLM-embedding scaling): closed NO_GO 2026-11-28; the incumbent is unchanged.** D2/D3/D4 failed against on-platform C2; E5/8B untested (patch 2 not executed by owner decision). Report `reports/exp039_final.md`, audit `runs/exp039/closure/audit.json`. No successor designed.
@@ -35,5 +37,5 @@
 
 - Do not start Kaggle/Colab GPU runs. Development gold is scorer-only. Never use hidden Evaluation labels or external annotations of evaluation artworks.
 - Export validated ZIPs for every completed fit, but never upload to Codabench.
-- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042) or the EXP-043 draft PR, and push only on an explicit owner request.
+- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), the EXP-043 draft PR or the EXP-044 draft PR, and push only on an explicit owner request.
 - The owner plans to reuse the Track 3 model plus an adapter for Track 2 later; not started.
