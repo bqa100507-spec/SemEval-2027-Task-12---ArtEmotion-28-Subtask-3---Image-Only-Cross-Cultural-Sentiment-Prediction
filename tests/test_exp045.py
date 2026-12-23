@@ -345,6 +345,25 @@ def test_worker_overlay_environment(tmp_path):
     assert "error" in launcher.overlay_interpreters(config, "uv", tmp_path, ROOT, "m", 0, None, {}, build=broken)["clip"]
 
 
+def test_only_the_january_path_disables_tf32(tmp_path, monkeypatch):
+    from st3 import e50_inference
+
+    seen = []
+
+    def stop(command, **kwargs):
+        seen.append(read(Path(command[command.index("_e50_worker") + 2])))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(e50_inference.subprocess, "run", stop)
+    for extra in ({}, {"disable_tf32": True}):
+        args = argparse.Namespace(clip_batch_size=None, device="cpu", cache_dir=tmp_path, **extra)
+        scratch = tmp_path / f"s{len(seen)}"
+        scratch.mkdir()
+        with pytest.raises(RuntimeError, match="stop"):
+            e50_inference.run_feature_worker("clip", {}, args, {"batch_size": 2}, scratch)
+    assert "disable_tf32" not in seen[0] and seen[1]["disable_tf32"] is True
+
+
 def test_notebooks_compile_and_pin_the_handoff():
     import build_exp045_notebook as builder
 

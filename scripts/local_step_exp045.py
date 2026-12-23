@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """EXP-045 local receipt on one GPU, from the real base and the restored overlay.
 
-``--part captions``: the unchanged EXP-036 target builder on the train+val population (the whole job);
+``--part captions``: the unchanged EXP-036 target builder on the train+val population (the whole job; needs the full
+pinned SigLIP2 snapshot, text files included);
+``--part targets``: stand-in targets when the local snapshot has no tokenizer: the sealed EXP-043 caption sums for the
+training rows through the unchanged centring code, the validation rows masked. Only the captions part or the Kaggle
+smoke shows the builder on validation captions;
 ``--part step``: one real C6-4B stage-C step on the train+val population through the trainer's own setup, then a
-short inference timing (needs the captions part's targets);
+short inference timing (needs the targets of one of the parts above);
 ``--part infer``: the January ``c6_infer`` child with the archived EXP-037 bundle on a few Development images, against
 the archived C6 predictions (another GPU type: a difference is expected and only reported);
 ``--part features``: the three Track 1 feature workers on Development images against the archived features.
@@ -59,6 +63,26 @@ def captions(ctx, backend, out):
     return backend.job("captions", body, 0, time.time() + 3600, "captions")
 
 
+def targets(ctx, backend, out):
+    from st3 import exp043_gpu, exp045_gpu
+    from st3.exp036 import centered_targets
+
+    body = worker.common(ctx, backend)
+    pop = exp045_gpu.trainval_population(body)
+    train = pop.pairs.origin.eq("train").to_numpy()
+    raw, count = exp043_gpu.load_raw(body["raw"], pop.pairs.loc[train, worker.KEYS].reset_index(drop=True))
+    total, counts = np.zeros((len(pop.pairs), raw.shape[1]), np.float32), np.zeros(len(pop.pairs), count.dtype)
+    total[train], counts[train] = raw, count
+    values, mask, summary = centered_targets(total, counts, pd.factorize(pop.pairs.painting)[0],
+                                             pd.factorize(pop.pairs.language)[0],
+                                             read(ROOT / "configs/exp036.json")["caption_epsilon"])
+    folder = out / "captions"
+    folder.mkdir(parents=True, exist_ok=True)
+    np.savez(folder / "targets.npz", values=values, mask=mask, painting=pop.pairs.painting.to_numpy(dtype=str),
+             language=pop.pairs.language.to_numpy(dtype=str))
+    return summary | {"stand_in": True, "val_pairs_masked": int((~mask[~train]).sum()), "population": pop.summary}
+
+
 def step(ctx, backend, out, images):
     body = worker.common(ctx, backend) | {
         "targets": str((out / "captions/targets.npz").resolve()), "folder": str((out / "step").resolve()),
@@ -111,7 +135,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("base-sha", "overlay-sha"):
         parser.add_argument(f"--{name}", required=True)
-    parser.add_argument("--part", choices=("captions", "step", "infer", "features"), required=True)
+    parser.add_argument("--part", choices=("captions", "targets", "step", "infer", "features"), required=True)
     parser.add_argument("--images", type=int, default=4)
     args = parser.parse_args()
     out = args.output
@@ -121,7 +145,8 @@ def main():
                          cache_dir=args.cache_dir)
     backend = LocalBackend(ctx, {"SIGLIP2": args.siglip, "QWEN4B": args.qwen})
     tick = time.time()
-    result = {"captions": lambda: captions(ctx, backend, out), "step": lambda: step(ctx, backend, out, args.images),
+    result = {"captions": lambda: captions(ctx, backend, out),
+              "targets": lambda: targets(ctx, backend, out), "step": lambda: step(ctx, backend, out, args.images),
               "infer": lambda: infer(ctx, backend, out, args.images),
               "features": lambda: features(ctx, out, args.images, {"clip": Path(sys.executable),
                                                                   "siglip2_base": args.siglip2_python})}[args.part]()

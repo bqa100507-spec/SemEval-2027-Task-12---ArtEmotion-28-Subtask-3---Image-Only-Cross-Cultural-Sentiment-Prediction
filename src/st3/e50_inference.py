@@ -57,7 +57,9 @@ def run_feature_worker(name, images, args, config, scratch):
     request = directory / "request.json"
     batch_size = getattr(args, f"{name}_batch_size") or config["batch_size"]
     feature_dir = getattr(args, "feature_cache_dir", None)
-    json_output({"images": {digest: str(path) for digest, path in images.items()},
+    # Only the January path sets ``disable_tf32``; the default request and worker behaviour are unchanged.
+    extra = {"disable_tf32": True} if getattr(args, "disable_tf32", False) else {}
+    json_output(extra | {"images": {digest: str(path) for digest, path in images.items()},
                  "device": args.device, "batch_size": batch_size, "cache_dir": str(args.cache_dir),
                  "feature_cache_dir": str(feature_dir) if feature_dir is not None else None}, request)
     # ``clip_python`` is optional: the January environment runs CLIP in its own pinned Transformers overlay.

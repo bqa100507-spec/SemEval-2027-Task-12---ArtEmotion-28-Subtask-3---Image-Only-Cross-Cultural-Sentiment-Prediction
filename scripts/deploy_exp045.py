@@ -98,7 +98,7 @@ class Stages:
         args = SimpleNamespace(device=self.config["january"]["device"], cache_dir=self.cache_dir,
                                feature_cache_dir=folder / "cache", siglip2_python=self.legacy_python("siglip2_base"),
                                clip_python=self.legacy_python("clip"), clip_batch_size=None,
-                               siglip2_batch_size=None, clip_large_batch_size=None)
+                               siglip2_batch_size=None, clip_large_batch_size=None, disable_tf32=True)
         values, seconds, loads = {}, {}, {}
         for name in ENCODERS:
             tick = time.time()

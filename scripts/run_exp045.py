@@ -541,6 +541,8 @@ def stage_refit(ctx, backend, status, validate, budget):
     that cannot finish in this session is left for Session B. A K1 failure stops the run."""
     per_job, margin = budget["per_job_seconds"], budget["margin"]
     record = {"ran": [], "skipped": [], "failed": {}}
+    trainval(ctx)  # Fill the shared caches before the threads start: a resumed run may have skipped Validate.
+    r42.features_for(ctx)
 
     def gpu_worker(gpu, names):
         for name in names:
