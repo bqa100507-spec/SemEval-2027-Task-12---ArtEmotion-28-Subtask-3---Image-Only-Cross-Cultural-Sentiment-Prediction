@@ -48,9 +48,12 @@ The Kaggle run measures C6-8B inference on a T4 twice: the smoke times 32 images
 Pre-smoke priors (not measurements): the EXP-043 probe loaded the 8B in 141.7 s on one T4 and trained at 0.60× the
 4B rate; inference at microbatch 1 is expected to take roughly 5–10 minutes for 342 images on one T4. The full
 evaluation day adds K1 (V2 feature extraction on the 8B embedding model, minutes), C6-4B (as in EXP-037) and, for
-R0 only, CS-CVA-3. Fill in the measured values after the owner's run.
+R0 only, CS-CVA-3.
 
-## EXP-045 hand-off (not implemented)
+**Measured in the full run (2026-12-23):** C6-8B load 175 s, 0.855 s per image at microbatch 1, so about 468 s for 342
+images on one T4. The selected row R1 does not use C6-8B.
+
+## EXP-045 hand-off (implemented: [handoff](exp045_kaggle.md), [January runbook](exp045_evaluation.md))
 
 EXP-045 refits the selected row's components on train + val for the Evaluation phase (organizer ruling 2026-12-07).
 It needs, per selected component, the recipe recorded in `selection.json` → `components`:

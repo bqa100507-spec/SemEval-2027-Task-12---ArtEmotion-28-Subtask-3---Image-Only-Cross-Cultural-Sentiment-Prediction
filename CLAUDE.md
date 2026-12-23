@@ -6,7 +6,8 @@
 
 ## Where the latest work is (updated 2026-12-23)
 
-- **EXP-044** (C6 at 8B, CS-CVA-3 dropped from the wrapper; closed CHANGED → R1 2026-12-23) is the worktree `runs/exp044/review/` on `codex/exp044-c6-8b`, branched from the EXP-043 tip `66f25c3` (draft PR, not merged). It is the newest branch; read its `docs/project_state.md` and `reports/exp044_final.md`.
+- **EXP-045** (final train+val refit of R1 and the January pipeline; packaged 2026-12-23, **not run**) is the worktree `runs/exp045/review/` on `codex/exp045-final-refit`, branched from the EXP-044 closure `a1f9718` (draft PR, not merged). It is the newest branch; read `docs/exp045_kaggle.md` and the January runbook `docs/exp045_evaluation.md`.
+- **EXP-044** (C6 at 8B, CS-CVA-3 dropped from the wrapper; closed CHANGED → R1 2026-12-23) is the worktree `runs/exp044/review/` on `codex/exp044-c6-8b`, branched from the EXP-043 tip `66f25c3` (draft PR #54, not merged). Read `reports/exp044_final.md`.
 - **EXP-043** (B2 wrapper on P2, closed NO_CHANGE 2026-12-10) is the worktree `runs/exp043/review/` on `codex/exp043-wrapper-p2`, branched from the EXP-042 tip `212c24d` (draft PR #53, not merged). Read its `docs/project_state.md` and `reports/exp043_final.md`.
 - **EXP-042** (V2-centred blend, closed ACCEPTED, K1) is the worktree `runs/exp042/review/` on `codex/exp042-v2-blend`, branched from the EXP-041 closure `3db2c42`. Read its `docs/project_state.md` and `reports/exp042_final.md`.
 - The root checkout is on `codex/exp035-qwen3-cultural-residual` (2026-11-22) and is **stale**.
@@ -37,5 +38,5 @@
 
 - Do not start Kaggle/Colab GPU runs. Development gold is scorer-only. Never use hidden Evaluation labels or external annotations of evaluation artworks.
 - Export validated ZIPs for every completed fit, but never upload to Codabench.
-- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), the EXP-043 draft PR or the EXP-044 draft PR, and push only on an explicit owner request.
+- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), the EXP-043 draft PR, the EXP-044 draft PR or the EXP-045 draft PR, and push only on an explicit owner request.
 - The owner plans to reuse the Track 3 model plus an adapter for Track 2 later; not started.
