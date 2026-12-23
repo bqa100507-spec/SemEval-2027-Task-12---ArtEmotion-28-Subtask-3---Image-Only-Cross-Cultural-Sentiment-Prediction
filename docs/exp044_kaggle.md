@@ -1,6 +1,6 @@
 # EXP-044 Kaggle handoff — C6 at 8B, and CS-CVA-3 dropped from the wrapper
 
-Status: **prepared, not run.** Owner approval 2026-12-18 (goal: raise the score). EXP-044 is the last selection
+**Closed CHANGED → R1 (2026-12-23):** see [the final report](../reports/exp044_final.md). Status at handoff: **prepared, not run.** Owner approval 2026-12-18 (goal: raise the score). EXP-044 is the last selection
 experiment before the train+val refit (EXP-045); every composition choice for January is locked here. No Kaggle run
 has started. Sequence: packaging (this page) → analysis-side Linux preflight → owner `SMOKE_ONLY` → owner full run.
 
