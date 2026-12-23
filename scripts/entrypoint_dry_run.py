@@ -346,10 +346,91 @@ def fake_exp043_child(command, body, settings):
             "peak_allocated_bytes": 4_200_000_000, "peak_reserved_bytes": 4_600_000_000,
             "total_memory_bytes": 15_828_320_256, "dry_run": True}
 
+# EXP-044's GPU child body (C6-8B): fake outputs in the real child's layout, real fold split and leakage code.
+
+EXP044_RATES = {"C6_8B": 1.27, "inference_images_per_second": 1.1}  # fakes (about 0.6x the EXP-037 4B rate)
+
+
+def fake_exp044_child(command, body, settings):
+    """Recorded-shape fake for ``scripts/exp044_child.py``. Fold jobs write heldout.csv/train.json after the real
+    fold split and leakage assertion; the full job writes Development predictions for the request's Development keys
+    and a sealed fake bundle; smokes return measured-shape rates."""
+    import numpy as np
+    import pandas as pd
+
+    from st3 import exp044 as plan
+    from st3.data import KEYS
+    from st3.exp036_io import sha, write
+
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    calls = Path(settings["calls"])
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"command": command, "fold": body.get("fold"), "visible_devices": visible,
+         "offline": os.environ.get("HF_HUB_OFFLINE"), "pid": os.getpid()}), encoding="utf-8")
+    failure = (settings.get("fail") or {}).get(command)
+    if failure:
+        raise RuntimeError(failure)
+    rates = EXP044_RATES | (settings.get("rates") or {})
+    gold = pd.read_csv(body["gold"], dtype={"painting": str, "language": str})
+    folder = Path(body["folder"])
+    if command == "c6_8b_fold":
+        frame, leakage, train = _fake_fold_frame(gold, int(body["fold"]), "C6_8B", None)
+        quality = settings.get("quality")
+        if quality is not None:  # Tests: a deliberately implausible C6-8B.
+            frame = frame.assign(p_positive=np.full(len(frame), quality))
+        folder.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(folder / "heldout.csv", index=False, lineterminator="\n", float_format="%.6f")
+        receipt = {"component": "C6_8B", "fold": int(body["fold"]), "training_paintings": int(train.painting.nunique()),
+                   "held_out_pairs": len(frame), "leakage": leakage, "dry_run": True}
+        write(folder / "train.json", receipt)
+        return receipt
+    if command == "c6_8b_full":
+        dev = pd.read_csv(body["development"], dtype={"painting": str, "language": str})[KEYS]
+        train = gold[[*KEYS]].drop_duplicates()
+        leakage = plan.assert_full_clean(train, dev, train, train.painting.unique())
+        rng = np.random.default_rng(4400 + len(dev))
+        frame = dev.sort_values(KEYS, ignore_index=True).assign(
+            p_positive=rng.uniform(.2, .8, len(dev)).round(6))
+        folder.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(folder / "heldout.csv", index=False, lineterminator="\n", float_format="%.6f")
+        bundle = folder / "bundle"
+        bundle.mkdir(parents=True, exist_ok=True)
+        (bundle / "inference.pt").write_bytes(b"fake checkpoint")
+        write(bundle / "bundle.json", {"stage": "C", "epoch": 6, "dry_run": True})
+        write(bundle / "seal.json", {"identity": {"job": plan.FULL_JOB}, "files": {
+            n: sha(bundle / n) for n in ("bundle.json", "inference.pt")}})
+        receipt = {"component": plan.FULL_JOB, "fold": 0, "training_paintings": int(train.painting.nunique()),
+                   "held_out_pairs": len(frame), "development_pairs": len(frame), "leakage": leakage | {"fold": 0},
+                   "load_seconds": 300.0, "prediction_seconds": len(frame) / 3.0, "dry_run": True}
+        write(folder / "train.json", receipt)
+        return receipt
+    fold = int(body["fold"])
+    paintings = int(gold.loc[gold.fold.ne(fold), "painting"].nunique())
+    if settings.get("fits_8b") is False:
+        return {"component": "C6_8B", "fold": fold, "fits_one_gpu": False, "microbatch": None,
+                "failure": "CUDA OOM while loading (fake)", "dry_run": True}
+    passes = int(body.get("passes", 2)) if command == "smoke_c6_8b" else 1
+    result = {"component": "C6_8B", "fold": fold, "steps": int(body["steps"]), "microbatch": 4,
+              "effective_paintings": 8, "seconds_per_step": 8 / rates["C6_8B"],
+              "paintings_per_second": rates["C6_8B"], "training_paintings": paintings, "fits_one_gpu": True,
+              "load_seconds": 240.0, "finite": True, "passes": passes,
+              "peak_allocated_bytes": 6_730_000_000, "peak_reserved_bytes": 8_620_000_000,
+              "total_memory_bytes": 15_828_320_256, "dry_run": True}
+    if passes == 2:
+        result |= {"max_loss_difference": 0., "max_weight_difference": 0., "bitwise": True}
+    images = int(body.get("inference_images") or 0)
+    if command == "smoke_c6_8b" and images:
+        result["inference"] = {"images": images, "pairs": images * 10,
+                               "seconds": images / rates["inference_images_per_second"],
+                               "images_per_second": rates["inference_images_per_second"], "microbatch": 1}
+    return result
+
+
 
 def child_settings():
     value = os.environ.get(CHILD_ENV)
     return json.loads(value) if value else None
 
 
-__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "fake_exp043_child", "child_settings", "pinned_packages", "nvidia_smi"]
+__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "fake_exp043_child", "fake_exp044_child", "child_settings", "pinned_packages", "nvidia_smi"]

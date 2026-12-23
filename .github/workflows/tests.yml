@@ -7,7 +7,8 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # Python 3.12.10 has prebuilt binaries for Ubuntu 24.04, not for the 26.04 image behind ubuntu-latest.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
