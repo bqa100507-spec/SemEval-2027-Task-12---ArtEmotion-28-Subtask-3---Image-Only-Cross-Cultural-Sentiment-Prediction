@@ -60,7 +60,8 @@ def run_feature_worker(name, images, args, config, scratch):
     json_output({"images": {digest: str(path) for digest, path in images.items()},
                  "device": args.device, "batch_size": batch_size, "cache_dir": str(args.cache_dir),
                  "feature_cache_dir": str(feature_dir) if feature_dir is not None else None}, request)
-    python = args.siglip2_python if name == "siglip2" else Path(sys.executable)
+    # ``clip_python`` is optional: the January environment runs CLIP in its own pinned Transformers overlay.
+    python = args.siglip2_python if name == "siglip2" else Path(getattr(args, "clip_python", None) or sys.executable)
     if not python.is_file():
         raise ValueError(f"{name} interpreter missing: {python}. Run scripts/setup_siglip2.py from .venv.")
     command = [str(python), "-u", str(ROOT / "scripts" / "run_st3.py"), "_e50_worker", name,
