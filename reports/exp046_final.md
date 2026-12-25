@@ -94,6 +94,8 @@ In the last three checks the GPU stages were stand-ins. In-sample Development of
 - R1 and K1 replay exactly on Linux: 0 of 13,600 P2 rows and 0 of 849 Development rows differ.
 - Leak test on folds 1 and 2: replacing every emotion label outside the fitting paintings with random ones changes no prediction of the binary and kernel heads. The 8-emotion head was not part of this test; it reads the same filtered vote table.
 
+Tests on 2026-12-25: 678 passed, 6 skipped, 0 failed across 51 files (Windows, CPU).
+
 ## What to keep in mind
 
 - **Landmarks.** The task asked for 2,048 Nyström landmarks. A fold trains on 1,068 paintings and train + val on 1,656, so every fitting painting is a landmark.
