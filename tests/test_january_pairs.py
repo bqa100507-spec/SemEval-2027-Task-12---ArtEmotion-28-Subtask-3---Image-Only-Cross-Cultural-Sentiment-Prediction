@@ -211,3 +211,35 @@ def test_exp044_compose_ignores_decoys_and_order_and_is_byte_deterministic(deplo
         deploy_exp044.compose(argparse.Namespace(
             selection=tmp_path / "selection.json", config=ROOT / "configs/exp044.json", k=noisy["k"], cscva=None,
             c6=noisy["c6"], c6_8b=None, keys=None, output=tmp_path / "missing", selected_only=True))
+
+
+def test_exp045_infer_ignores_decoys_and_order_and_is_byte_deterministic(tmp_path):
+    """The whole EXP-045 ``infer`` path (both ZIPs) on image files: shuffled pairs and decoys change nothing."""
+    import exp045_fixture as fx45
+    import deploy_exp045 as deploy
+    import run_exp045
+    from st3 import exp045 as plan45
+    from st3 import key_audit
+
+    with mock.patch.object(key_audit, "qwen_class_keys", fx39.fake_class_keys):
+        built = fx45.build(tmp_path / "built")
+        ctx, backend, _ = fx45.run(built, tmp_path / "run")
+    dev, package = run_exp045.dev_pairs(ctx), ctx.root / "tmp_january"
+    folder, noisy, alias, counts = run_exp045.rehearsal_files(ctx)
+    assert counts["decoy_pairs"] > 0
+    plain = dev.assign(painting=dev.painting.map(alias))
+    runs = {}
+    for name, frame in (("plain", plain), ("noisy", noisy), ("again", noisy), ("sorted", noisy.sort_values(KEYS))):
+        frame.to_csv(tmp_path / f"{name}.csv", index=False, lineterminator="\n")
+        stages = deploy.Stages(backend, ctx.config, tmp_path / f"stages_{name}", tmp_path / "cache")
+        with fx45.feature_workers(built, backend.settings):
+            deploy.infer(package, tmp_path / f"{name}.csv", folder, tmp_path / f"out_{name}", stages, rehearsal=True,
+                         log=lambda message: None)
+        runs[name] = {z: submission.validate_archive(tmp_path / f"out_{name}" / z, frame)
+                      for z in (deploy.PRIMARY_ZIP, deploy.FALLBACK_ZIP)}
+    for archive in (deploy.PRIMARY_ZIP, deploy.FALLBACK_ZIP):
+        assert (tmp_path / "out_noisy" / archive).read_bytes() == (tmp_path / "out_again" / archive).read_bytes()
+        reference = plan45.rehearsal_frame(runs["plain"][archive], alias, dev)
+        for other in ("noisy", "sorted"):
+            assert plan45.rehearsal_frame(runs[other][archive], alias, dev).equals(reference)
+        assert len(runs["noisy"][archive]) == len(noisy)

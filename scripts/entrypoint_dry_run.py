@@ -118,6 +118,10 @@ def process_boundary(work, keys, record, child=None, stop_at_child=None, adapter
         if isinstance(command, (list, tuple)) and command and Path(str(command[0])).name == "nvidia-smi":
             record.append({"stub": "nvidia-smi", "args": list(map(str, command[1:]))})
             return nvidia_smi(command)
+        if isinstance(command, (list, tuple)) and "_e50_worker" in command and child and child.get("lookup"):
+            record.append({"stub": "e50_worker", "encoder": command[command.index("_e50_worker") + 1],
+                           "python": str(command[0])})
+            return fake_e50_worker(command, child)
         return real_run(command, *args, **kwargs)
 
     def version(name):
@@ -252,6 +256,12 @@ def fake_exp041_child(command, body, settings):
                 "packages": {name: pins.get(name) for name in body["packages"]}}
     if command == "audit":
         return json.loads((Path(settings["keys"]) / f"{arm}_class_keys.json").read_text(encoding="utf-8"))
+    if command == "extract" and settings.get("lookup"):  # EXP-045: archived V2 rows by image hash
+        from st3.exp038_io import save_features
+
+        digests = [i[0] for i in body["items"]]
+        save_features(Path(body["folder"]), digests, lookup_rows(settings["lookup"], arm, digests), body["identity"])
+        return None
     if command != "bench":
         raise RuntimeError(f"The entrypoint dry run stops before extraction; unexpected command {command}")
     devices = [d for d in (visible or "").split(",") if d]
@@ -426,6 +436,156 @@ def fake_exp044_child(command, body, settings):
                                "images_per_second": rates["inference_images_per_second"], "microbatch": 1}
     return result
 
+# EXP-045: archived features by image hash for the feature workers, and the C6 children.
+
+def lookup_rows(path, name, digests):
+    """The archived row of every known image (``write_lookup``); a seeded unit vector for an unknown one."""
+    import numpy as np
+
+    with np.load(path, allow_pickle=False) as saved:
+        position = {d: i for i, d in enumerate(saved["digests"].tolist())}
+        table = saved[name]
+    rows = []
+    for digest in digests:
+        if digest in position:
+            rows.append(table[position[digest]])
+        else:
+            x = np.random.default_rng(int(digest[:8], 16)).normal(size=table.shape[1])
+            rows.append((x / np.linalg.norm(x)).astype(table.dtype))
+    return np.stack(rows)
+
+
+def fake_e50_worker(command, settings):
+    """The Track 1 worker's two output files, with archived features."""
+    import numpy as np
+
+    at = command.index("_e50_worker")
+    name, request, folder = command[at + 1], Path(command[at + 2]), Path(command[at + 3])
+    digests = list(json.loads(request.read_text(encoding="utf-8"))["images"])
+    np.savez(folder / "vectors.npz", digests=np.array(digests),
+             features=lookup_rows(settings["lookup"], name, digests))
+    (folder / "features.json").write_text(json.dumps({"images": {d: {} for d in digests}, "wall_seconds": 0.,
+                                                      "model_startup_seconds": 0., "dry_run": True}), encoding="utf-8")
+    return subprocess.CompletedProcess(list(command), 0)
+
+
+def write_lookup(folder, features, digests, c6, image_sha, pairs):
+    """``lookup.npz`` (features by image hash) and ``c6.json`` (archived C6 by image hash and language)."""
+    import numpy as np
+
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    names = sorted(digests)
+    np.savez(folder / "lookup.npz", digests=np.array([digests[n] for n in names]),
+             **{arm: table.loc[names].to_numpy() for arm, table in features.items()})
+    image = dict(zip(pairs.painting, pairs.image))
+    table = {}
+    for r in c6.itertuples():
+        table.setdefault(image_sha[image[r.painting]], {})[r.language] = float(r.p_positive)
+    (folder / "c6.json").write_text(json.dumps(table), encoding="utf-8")
+    return {"lookup": str(folder / "lookup.npz"), "c6": str(folder / "c6.json")}
+
+
+def fake_exp045_child(command, body, settings):
+    """Fake for ``scripts/exp045_child.py``: the real population build and leakage checks, archived C6 predictions
+    for the train-only model (plus ``replay_shift``), a fixed transform of them for the train+val model."""
+    import hashlib
+
+    import numpy as np
+    import pandas as pd
+
+    from st3 import exp045 as plan
+    from st3 import exp045_gpu as gpu
+    from st3 import submission
+    from st3.data import KEYS
+    from st3.exp036_io import read, sha, write
+
+    calls = Path(settings["calls"])
+    calls.mkdir(parents=True, exist_ok=True)
+    (calls / f"{os.getpid()}_{time.time_ns()}.json").write_text(json.dumps(
+        {"command": command, "job": body.get("job"), "visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
+         "offline": os.environ.get("HF_HUB_OFFLINE"), "pid": os.getpid()}), encoding="utf-8")
+    failure = (settings.get("fail") or {}).get(body.get("job") or command)
+    if failure:
+        raise RuntimeError(failure)
+    folder = Path(body["folder"])
+    archived = read(Path(settings["c6"]))
+
+    def probability(digest, language, trainval):
+        p = archived.get(digest, {}).get(language)
+        if p is None:
+            p = .1 + .8 * int(hashlib.sha256(f"{digest}{language}".encode()).hexdigest()[:8], 16) / 0xffffffff
+        return round(.9 * p + .04 if trainval else p, 6)
+
+    if command == "captions":
+        pop = gpu.trainval_population(body)
+        with np.load(body["raw"], allow_pickle=False) as saved:
+            total, counts, names, languages = (saved[k] for k in ("total", "counts", "painting", "language"))
+        row = {k: i for i, k in enumerate(zip(names.tolist(), languages.tolist()))}
+        width = total.shape[1]
+        captured = {"total": np.zeros((len(pop.pairs), width), np.float32),
+                    "counts": np.ones(len(pop.pairs), counts.dtype)}
+        for i, key in enumerate(zip(pop.pairs.painting, pop.pairs.language)):
+            if key in row:
+                captured["total"][i], captured["counts"][i] = total[row[key]], counts[row[key]]
+        values, mask = captured["total"], captured["counts"] > 0
+        receipt = gpu.caption_receipt(pop, captured, values, mask, body["raw"], body["minimum_cosine"])
+        folder.mkdir(parents=True, exist_ok=True)
+        np.savez(folder / "targets.npz", values=values, mask=mask, painting=pop.pairs.painting.to_numpy(dtype=str),
+                 language=pop.pairs.language.to_numpy(dtype=str))
+        receipt |= {"seconds": 300., "dry_run": True}
+        write(folder / "captions.json", receipt)
+        return receipt
+    if command == "c6_full":
+        trainval = body["job"] == plan.TRAINVAL
+        images = {n: Path(p).stem for n, p in read(Path(body["images"])).items()}
+        base = Path(body["base"])
+        from st3 import data
+
+        dev = data.read_dev_input(base)
+        frame = dev.assign(p_positive=[probability(images[r.image], r.language, trainval) for r in dev.itertuples()])
+        frame = frame[[*KEYS, "p_positive"]].sort_values(KEYS, ignore_index=True)
+        if trainval:
+            pop = gpu.trainval_population(body)
+            values, _ = gpu.load_targets(body["targets"], pop.pairs)
+            leakage = plan.population_leakage(pop, sorted(pop.pairs.painting.unique()), len(values))
+        else:
+            leakage = {"fold": 0, "development_in_training_list": 0, "development_in_caption_targets": 0,
+                       "development_in_sampler": 0}
+            frame["p_positive"] = (frame.p_positive + settings.get("replay_shift", 0.)).clip(.000001, .999999).round(6)
+        # Like the real bundles: the training languages, not only those present in Development.
+        trained = sorted(data.training_pairs(pd.read_csv(
+            base / "training/annotations.csv", dtype=str, keep_default_na=False)).language.unique())
+        (folder / "bundle").mkdir(parents=True, exist_ok=True)
+        frame.to_csv(folder / "heldout.csv", index=False, lineterminator="\n", float_format="%.6f")
+        (folder / "bundle/inference.pt").write_bytes(b"fake checkpoint")
+        write(folder / "bundle/bundle.json", {"stage": "C", "epoch": 6, "parent": body["job"], "dry_run": True,
+                                             "languages": {n: i for i, n in enumerate(trained)}})
+        write(folder / "bundle/seal.json", {"identity": {"job": body["job"]}, "files": {
+            n: sha(folder / "bundle" / n) for n in ("bundle.json", "inference.pt")}})
+        history = [{"stage": s, "epoch": 1, "train": {"loss": 1.}} for s in "ABC"]
+        receipt = {"component": body["job"], "leakage": leakage, "history": history, "dry_run": True}
+        write(folder / "train.json", receipt)
+        return receipt
+    if command == "smoke":
+        gpu.trainval_population(body)
+        rate, images = EXP043_RATES["C6"], int(body["inference_images"])
+        return {"component": plan.TRAINVAL, "steps": int(body["steps"]), "passes": int(body["passes"]), "microbatch": 4,
+                "seconds_per_step": 8 / rate, "paintings_per_second": rate, "fits_one_gpu": True, "finite": True,
+                "bitwise": True, "max_loss_difference": 0., "max_weight_difference": 0.,
+                "inference": {"images": images, "images_per_second": 1.5}, "dry_run": True}
+    if command == "c6_infer":
+        bundle = Path(body["bundle"])
+        trainval = read(bundle / "bundle.json").get("parent") == plan.TRAINVAL
+        inputs = pd.read_csv(body["input"], dtype=str, keep_default_na=False)
+        digests = {n: sha(Path(body["images"]) / "images" / n) for n in inputs.image.unique()}
+        frame = inputs[KEYS].assign(p_positive=[probability(digests[r.image], r.language, trainval)
+                                                for r in inputs.itertuples()])
+        (folder / "standalone").mkdir(parents=True)
+        frame.to_csv(folder / "standalone" / submission.FILENAME, index=False, lineterminator="\n",
+                     float_format="%.6f")
+        return {"seconds": 1., "load_seconds": .5, "dry_run": True}
+    raise ValueError(f"Unknown EXP-045 command {command}")
 
 
 def child_settings():
@@ -433,4 +593,5 @@ def child_settings():
     return json.loads(value) if value else None
 
 
-__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "fake_exp043_child", "fake_exp044_child", "child_settings", "pinned_packages", "nvidia_smi"]
+__all__ = ["DryRunStop", "audited_keys", "process_boundary", "fake_e3l_child", "fake_exp043_child", "fake_exp044_child", "fake_exp045_child",
+           "write_lookup", "child_settings", "pinned_packages", "nvidia_smi"]

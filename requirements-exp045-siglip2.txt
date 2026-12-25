@@ -1,0 +1,3 @@
+# SigLIP2-Base image tower: Transformers 4.51.3 over the main environment (installed with --no-deps).
+transformers==4.51.3
+tokenizers==0.21.1

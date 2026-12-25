@@ -88,6 +88,9 @@ def run_worker(name, request_path, output_dir):
                 "runtime": versions, "device": device,
                 "device_name": torch.cuda.get_device_name() if device == "cuda" else platform.processor(),
                 "cuda_runtime": torch.version.cuda if device == "cuda" else None}
+    if request.get("disable_tf32"):  # TF32 convolutions (Ampere and later) move CLIP features by about 1e-3.
+        torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
+        identity["tf32"] = False
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(min(4, os.cpu_count() or 1))
     cache_dir = Path(request["cache_dir"])
