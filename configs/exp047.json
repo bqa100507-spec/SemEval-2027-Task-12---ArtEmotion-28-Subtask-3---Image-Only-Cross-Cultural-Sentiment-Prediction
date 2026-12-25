@@ -1,0 +1,38 @@
+{
+  "experiment": "EXP-047",
+  "title": "Neighborhood bank from all votes and the C6 weight on P2 (CPU only)",
+  "owner_approval": "2026-12-25",
+  "parent": "EXP-046 closure a5788a6",
+  "grid": {
+    "Q0": {"bank": "n5", "C6": 0.2},
+    "Q1": {"bank": "n5", "C6": 0.1},
+    "Q2": {"bank": "n5", "C6": 0.3},
+    "Q3": {"bank": "n1", "C6": 0.2},
+    "Q4": {"bank": "n1", "C6": 0.1},
+    "Q5": {"bank": "n1", "C6": 0.3}
+  },
+  "frozen_before_scoring": {
+    "heads": "the EXP-046 ABC recipe and its outer predictions, unchanged; the final row is round6((1 - w) K1' + w C6)",
+    "bank_n1": "every pair with at least one binary vote of the bank's paintings, through the unchanged make_bank: cross-fitted residuals weighted by votes, centred per painting, k = 64, tau = 0.10, 20 pseudo-votes, at least two languages per painting",
+    "bank_paintings": "the paintings with at least one n >= 5 pair, as before; only pairs are added",
+    "crossfit": "the n < 5 pairs need inner predictions that EXP-046 did not store, so its inner ABC fits are repeated; they must reproduce its stored n >= 5 predictions exactly",
+    "low_count_offset": "bank residuals use the head as it predicts, with the n < 5 intercept at zero; no term is added for low-count pairs",
+    "tie_order": "one change before two; then C6 weight closer to 0.20; Q1 and Q2 are equally close, the listed order decides",
+    "tie_scope": "ties are resolved among passing rows, as in EXP-046; Q0 stays only when no row passes",
+    "nested_rule": "the 4-win minimum also applies on four folds; no passing row counts as a zero held-out delta"
+  },
+  "decision": {
+    "reference": "Q0",
+    "minimum_fold_wins": 4,
+    "maximum_log_loss_delta": 0.003,
+    "tie_tolerance": 0.0005,
+    "tie_order": ["Q3", "Q1", "Q2", "Q4", "Q5"],
+    "bootstrap_seed": 204702,
+    "bootstrap_draws": 20000,
+    "trim_fraction": 0.05
+  },
+  "inputs": {
+    "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+    "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733"
+  }
+}
