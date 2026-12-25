@@ -345,3 +345,73 @@ def final_decision(rows_decision, nested):
 
 
 fold_report = plan43.fold_report
+
+
+# The saved K1 bundle of a selected row, and its January prediction.
+
+def save_bundle(folder, row, heads, bank_set, features, paintings, neighborhood, provenance):
+    from .exp036_io import sha, write
+
+    folder.mkdir(parents=True)
+    arrays = {}
+    for name, head in heads.items():
+        source = head.head if isinstance(head, KernelHead) else head
+        for field in ("intercept", "language_intercepts", "shared", "deviations", "languages"):
+            arrays[f"{name}:{field}"] = np.asarray(getattr(source, field))
+        if isinstance(head, KernelHead):
+            arrays[f"{name}:landmarks"] = np.asarray(head.landmarks, dtype=str)
+    np.savez_compressed(folder / "heads.npz", **arrays)
+    banks = {}
+    for system, bank in bank_set.items():
+        banks |= {f"{system}:paintings": bank.numerator.index.to_numpy(dtype=str),
+                  f"{system}:languages": bank.numerator.columns.to_numpy(dtype=str),
+                  f"{system}:numerator": bank.numerator.to_numpy(), f"{system}:votes": bank.votes.to_numpy()}
+    np.savez_compressed(folder / "banks.npz", **banks)
+    np.savez_compressed(folder / "train_features.npz", paintings=np.asarray(paintings, dtype=str),
+                        **{name: features[name].loc[list(paintings)].to_numpy() for name in (*ENCODERS, ARM)})
+    write(folder / "manifest.json", {"experiment": "EXP-046", "row": row, "v2_parts": list(RECIPES[row][1]),
+                                     "all_pairs": RECIPES[row][0], "sub5_at_prediction": 0,
+                                     "neighborhood": neighborhood, "provenance": provenance,
+                                     "files": {p.name: sha(p) for p in sorted(folder.iterdir())}})
+
+
+def load_bundle(folder):
+    from .competition_neighborhood import ResidualBank
+    from .exp036_io import check, read
+
+    meta = read(folder / "manifest.json")
+    check(folder, meta["files"])
+    if meta["row"] not in ROWS or tuple(meta["v2_parts"]) != RECIPES[meta["row"]][1]:
+        raise ValueError(f"Unknown EXP-046 recipe in {folder}")
+    heads = {}
+    with np.load(folder / "heads.npz", allow_pickle=False) as state:
+        for name in (*ENCODERS, *meta["v2_parts"]):
+            fields = [state[f"{name}:{f}"] for f in ("intercept", "language_intercepts", "shared", "deviations")]
+            languages = tuple(state[f"{name}:languages"].tolist())
+            if name == EMOTION8:
+                heads[name] = EmotionHead(*fields, languages)
+                continue
+            head = Head(float(fields[0]), *fields[1:], languages)
+            heads[name] = KernelHead(head, tuple(state[f"{name}:landmarks"].tolist())) if name == KERNEL else head
+    with np.load(folder / "train_features.npz", allow_pickle=False) as saved:
+        paintings = saved["paintings"].tolist()
+        train = {n: pd.DataFrame(saved[n], index=paintings) for n in (*ENCODERS, ARM)}
+    visual, banks = science.spaces(train, K1), {}
+    with np.load(folder / "banks.npz", allow_pickle=False) as state:
+        for system in ("R0", *K1):
+            names, columns = state[f"{system}:paintings"].tolist(), state[f"{system}:languages"].tolist()
+            banks[system] = ResidualBank(visual[system].loc[names],
+                                         pd.DataFrame(state[f"{system}:numerator"], index=names, columns=columns),
+                                         pd.DataFrame(state[f"{system}:votes"], index=names, columns=columns))
+    return meta, heads, banks, train
+
+
+def predict_bundle(folder, inputs, test):
+    """K1' on the requested pairs from the saved bundle and the test features (frames by painting)."""
+    meta, heads, banks, train = load_bundle(folder)
+    if set(train[ARM].index) & set(inputs.painting):
+        raise ValueError("A requested painting ID is also a training bank painting")
+    features = {n: pd.concat([train[n], test[n].astype(train[n].dtypes.iloc[0])]) for n in train}
+    keys = inputs[KEYS].reset_index(drop=True)
+    return corrected_k1(banks, keys, head_predictions(heads, keys, features), meta["v2_parts"],
+                        science.spaces(features, K1), meta["neighborhood"])

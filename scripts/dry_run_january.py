@@ -6,6 +6,10 @@ launch command. The captured launch command is then run through ``deploy_exp045.
 copy, with only the process boundary stubbed (``entrypoint_dry_run``), on a fake ``st3_test.csv`` of 342 new
 paintings: once with the full grid and once without. Both ZIPs must be byte-identical between the two, and must equal
 the ZIPs that the package's own, un-updated runtime writes. K1 is real; model features and C6 values are stand-ins.
+
+``--experiment exp046`` checks the EXP-046 package instead: its worker is ``deploy_exp046``, decoy pairs are added, and
+the third variant is the EXP-045 package (``--parent-b64``) on the same input: the two fallback ZIPs must be identical
+and the two primary ZIPs must differ.
 """
 
 import argparse
@@ -52,14 +56,17 @@ def inner(args):
     """Runs inside one runtime copy: its own modules, its own config."""
     runtime = args.runtime
     sys.path[:0] = [str(runtime / "src"), str(runtime / "scripts")]
-    import deploy_exp045 as deploy
+    import importlib
+
     import entrypoint_dry_run as dry
 
+    deploy = importlib.import_module(args.worker)
+
     spec = json.loads(args.spec.read_text(encoding="utf-8"))
-    options = {} if args.variant == "original" else {"grid": args.variant == "grid"}
+    options = {"original": {}, "parent": {"grid": False}}.get(args.variant, {"grid": args.variant == "grid"})
     folder = args.output
     folder.mkdir(parents=True)
-    namespace = argparse.Namespace(package=Path(spec["package"]), base=Path(spec["base"]), base_sha=spec["base_sha"],
+    namespace = argparse.Namespace(package=args.package or Path(spec["package"]), base=Path(spec["base"]), base_sha=spec["base_sha"],
                                    output=folder / "out", work=folder / "work", mount=Path(spec["mount"]), input=None,
                                    images=None, interpreters=Path(spec["interpreters"]), cache_dir=folder / "cache",
                                    hours=8.)
@@ -76,7 +83,11 @@ def main():
     parser.add_argument("--base-sha")
     parser.add_argument("--overlay-sha")
     parser.add_argument("--paintings", type=int, default=342)
-    parser.add_argument("--variant", choices=("grid", "nogrid", "original"))
+    parser.add_argument("--variant", choices=("grid", "nogrid", "original", "parent"))
+    parser.add_argument("--experiment", choices=("exp045", "exp046"), default="exp045")
+    parser.add_argument("--parent-b64", type=Path, help="exp045_january.b64, with --experiment exp046")
+    parser.add_argument("--worker", default="deploy_exp045")
+    parser.add_argument("--package", type=Path)
     args = parser.parse_args()
     if args.variant:
         inner(args)
@@ -96,9 +107,14 @@ def main():
     mount = output / "input"
     (mount / "package").mkdir(parents=True)
     (output / "working").mkdir()
-    shutil.copyfile(args.b64, mount / "package/exp045_january.b64")
+    shutil.copyfile(args.b64, mount / f"package/{args.experiment}_january.b64")
     shutil.copytree(args.base, mount / "base/exp037_inputs")
     official = dry45.fake_test(output / "official", args.paintings)
+    if args.experiment == "exp046":  # decoy pairs, two of the languages without any n >= 5 training pair
+        frame = pd.read_csv(official / "st3_test.csv", dtype=str)
+        some = frame.drop_duplicates("painting").iloc[::5]
+        frame = pd.concat([frame, *[some.assign(language=l) for l in ("English", "IsiXhosa", "Kazakh")]])
+        frame.sample(frac=1., random_state=46).to_csv(official / "st3_test.csv", index=False, lineterminator="\n")
     (mount / "test").mkdir()
     package_january_inputs.package(official / "st3_test.csv", official, mount / "test/january_inputs.zip")
     command = run_cells(notebook_cells(args.notebook), output, args.package_sha)
@@ -114,10 +130,24 @@ def main():
                                  "mount": str(mount), "interpreters": str(output / "interpreters.json"),
                                  "settings": settings})
     runs, processes = {}, {}
-    for variant, source in (("grid", runtime), ("nogrid", runtime), ("original", package / "runtime")):
+    new = args.experiment == "exp046"
+    third, third_package = "original", package
+    if new:
+        from hashlib import sha256
+
+        third, third_package = "parent", output / "parent"
+        receipt = read(args.parent_b64.with_suffix(".json"))
+        dry45.decode_package(args.parent_b64, receipt, third_package)
+        (third_package / "export_manifest.json").unlink()
+        if sha256((package / "c6/trainval/inference.pt").read_bytes()).hexdigest() != sha(
+                third_package / "c6/trainval/inference.pt"):
+            raise ValueError("The two packages hold different C6 train+val adapters")
+    for variant, source in (("grid", runtime), ("nogrid", runtime), (third, third_package / "runtime")):
+        deploy_name = "deploy_exp046" if new and variant != "parent" else "deploy_exp045"
         log = (output / f"{variant}.log").open("w", encoding="utf-8")
         processes[variant] = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "--variant", variant, "--runtime", str(source), "--spec",
+            [sys.executable, str(Path(__file__).resolve()), "--variant", variant, "--worker", deploy_name,
+             "--package", str(third_package if variant == third else package), "--runtime", str(source), "--spec",
              str(output / "spec.json"), "--output", str(output / variant)], stdout=log, stderr=subprocess.STDOUT)
     for variant, process in processes.items():
         if process.wait():
@@ -126,7 +156,17 @@ def main():
         runs[variant] = {"status": read(out / "january_status.json"),
                          "zips": {n: sha(out / n) for n in (worker.deploy.PRIMARY_ZIP, worker.deploy.FALLBACK_ZIP)}}
     problems = [f"{v} is {r['status']['state']}" for v, r in runs.items() if r["status"]["state"] != "COMPLETE"]
-    if not runs["grid"]["zips"] == runs["nogrid"]["zips"] == runs["original"]["zips"]:
+    same = runs["grid"]["zips"] == runs["nogrid"]["zips"]
+    if new:
+        mine, old = runs["grid"]["zips"], runs["parent"]["zips"]
+        same &= mine[worker.deploy.FALLBACK_ZIP] == old[worker.deploy.FALLBACK_ZIP]
+        if mine[worker.deploy.PRIMARY_ZIP] == old[worker.deploy.PRIMARY_ZIP]:
+            problems.append("the primary system is still the EXP-045 one")
+        if Path(command[2]).name != "january_kaggle_exp046.py":
+            problems.append(f"the notebook launches {command[2]}")
+    else:
+        same &= runs["grid"]["zips"] == runs["original"]["zips"]
+    if not same:
         problems.append(f"ZIP bytes differ: { {v: r['zips'] for v, r in runs.items()} }")
     out, grid = output / "grid/out", runs["grid"]["status"].get("fullgrid", {})
     table = pd.read_csv(out / worker.deploy.FULLGRID, dtype={"painting": str}, keep_default_na=False)
@@ -144,7 +184,7 @@ def main():
         sent = inputs[["painting", "language", "image"]].merge(submission.validate_archive(
             out / name, inputs[["painting", "language", "image"]]), on=["painting", "language"])
         both = sent.merge(table, on=["painting", "language"], validate="one_to_one")
-        if len(both) != len(inputs) or not (both.p_positive == both[column]).all():
+        if len(both) != inputs.language.isin(table.language).sum() or len(sent) != len(inputs) or not (both.p_positive == both[column]).all():
             problems.append(f"{column} differs from {name}")
     receipt = {"status": "FAIL" if problems else "PASS", "problems": problems, "seconds": time.time() - tick,
                "notebook_sha256": sha(args.notebook), "package_zip_sha256": args.package_sha,
