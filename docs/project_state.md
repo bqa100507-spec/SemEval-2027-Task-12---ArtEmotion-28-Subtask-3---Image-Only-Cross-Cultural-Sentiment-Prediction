@@ -45,6 +45,7 @@ P2 uses five grouped folds over 1,335 official training paintings and 13,600 pai
 
 ## Completed experiments
 
+- **ST2-001 — closed, S4 selected (2026-12-26), CPU only.** Subtask 2, separate from ST3. Kriging over the revealed languages with EXP-046 ABC as the prior mean: CV 0.638404 bits, 0.0339 [0.0273, 0.0424] better than ST3 alone, 5/5 folds. Development 0.688627 against 0.795384 for the official blend (report only, not hosted). The calibration S5 failed its rule. [Report](../reports/st2_001_final.md) · [Task](st2_task.md)
 - **EXP-047 — closed 2026-12-25, Q3 selected by the rule, not adopted (owner, 2026-12-26), CPU only.** Q3 gained only +0.000912 on P2 [−0.000848, +0.002706] and lost 0.0090 on Development [−0.018636, −0.000012]; the owner's precision-weighted combination of the two is about +0.0005. It is also the third neighborhood-correction change that raised P2 and lowered Development, after the EXP-038 and EXP-042 watch items. For correction changes, this disagreement is treated as a real risk. The owner overrides the rule toward NO_CHANGE; this keeps the conservative option and does not pick a row from Development data. Neighborhood bank from all pairs with at least one vote, C6 weight still 0.20. P2 filtered +0.000912 [−0.000848, +0.002706] over EXP-046 ABC, 5/5 folds; Development −0.0090, report only (0.484472 against 0.493472). Nested mean +0.000914. Leak test passes on all folds, audit 0 mismatches. Only the bank changes in the January package. [Report](../reports/exp047_final.md)
 - **EXP-046 — closed CHANGED → ABC (2026-12-25), CPU only.** K1 heads trained on all pairs with at least one vote, plus a cubic-kernel and an 8-emotion V2 head. P2 filtered 0.486271 against 0.475617 for R1, 5/5 folds; nested mean +0.010643. Most of the gain is the all-pairs training (arm C, +0.008352). Development 0.493472 / 0.719421, report only. January package rebuilt; R1 fallback identical. Audit 0 mismatches. [Report](../reports/exp046_final.md)
 
@@ -77,6 +78,8 @@ Default to a single resumable Kaggle run on the full authorized official trainin
 ## Active, blocked and proposed work
 
 - **January inference (10–16 January 2027 UTC): package offline-verified, GPU rehearsal open (owner, before 8 January).** The owner attaches three private datasets to `notebooks/ST3_January_EXP046_Kaggle.ipynb`: `exp037_inputs`, `exp046_january.b64` (`c21ccbb5…`, default package name), and `january_inputs.zip` built on 10 January with `scripts/package_january_inputs.py`. Primary EXP-046 ABC on train+val, fallback R1 train-only. The notebook also writes `st3_fullgrid_predictions.csv` for ST2. If the rehearsal fails for the primary only, use the EXP-045 package. [Note](exp046_january.md) · [Runbook](exp045_evaluation.md)
+
+- **ST2 January inference (17–31 January 2027 UTC): ready, dry run passed on a fake test.** `notebooks/ST2_January.ipynb`, CPU. It needs the official `st2_test.csv` and `st3_fullgrid_predictions.csv` from the 10 January ST3 run; without the grid it writes the no-image fallback S3. [Runbook](st2_january.md)
 
 - **ST3 is frozen on EXP-046 ABC (owner, 2026-12-26).** The only remaining ST3 actions are the owner's GPU rehearsal with the EXP-046 package (before 8 January) and the 10 January run. No other ST3 experiment, no successor designed.
 

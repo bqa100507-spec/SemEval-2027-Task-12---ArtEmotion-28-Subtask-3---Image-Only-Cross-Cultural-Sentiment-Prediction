@@ -328,3 +328,28 @@ def test_st2_does_not_import_st3():
     for path in (*(ROOT / "src/st2").glob("*.py"), *(ROOT / "scripts").glob("st2_*.py")):
         text = path.read_text(encoding="utf-8")
         assert "import st3" not in text and "from st3" not in text, path
+
+
+# ---------------------------------------------------------------- January notebook
+
+def test_notebook_embeds_the_current_code_and_model():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("st2_build", ROOT / "scripts/st2_build_notebook.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    assert json.loads(build.build()) == json.loads(build.NOTEBOOK.read_text(encoding="utf-8"))
+
+
+def test_notebook_cells_run_with_the_pinned_model(data, revealed, tmp_path):
+    test = official_input(data, revealed[0])
+    test.to_csv(tmp_path / "test.csv", index=False)
+    grid(data).to_csv(tmp_path / "grid.csv", index=False)
+    cells = json.loads((ROOT / "notebooks/ST2_January.ipynb").read_text(encoding="utf-8"))["cells"]
+    source = ["".join(c["source"]) for c in cells if c["cell_type"] == "code"]
+    source[0] = (f"TEST_CSV = {str(tmp_path / 'test.csv')!r}\nST3_CSV = {str(tmp_path / 'grid.csv')!r}\n"
+                 f"OUTPUT = {str(tmp_path / 'out')!r}")
+    exec("\n\n".join(source), {})
+    pinned = json.loads((ROOT / "configs/st2_january_model.json").read_text(encoding="utf-8"))
+    st3 = core.read_st3(tmp_path / "grid.csv")
+    got = pd.read_csv(tmp_path / "out/st2_primary_submission.zip")
+    assert np.array_equal(got.p_positive, core.predict(test, pinned, st3).p_positive)

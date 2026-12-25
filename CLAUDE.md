@@ -6,6 +6,7 @@
 
 ## Where the latest work is (updated 2026-12-26)
 
+- **ST2-001** (Subtask 2, CPU only; **closed 2026-12-26, S4 selected**) is the branch `codex/st2-001`, from the ST3-freeze commit `e992397`. It is the newest branch and is checked out in `runs/exp047/review/`; its outputs are in `runs/st2_001/`. ST2 lives in `src/st2/`, `scripts/st2_*`, `configs/st2*` and `tests/test_st2.py`, and never imports `st3`: ST3 enters as a table `painting, language, p`. Read `reports/st2_001_final.md`, `docs/st2_task.md` and `docs/st2_january.md`.
 - **EXP-047** (bank votes and C6 weight, CPU only; **closed 2026-12-25: Q3 selected by the rule, not adopted by the owner 2026-12-26**) is the worktree `runs/exp047/review/` on `codex/exp047-bank-weight`, branched from the EXP-046 tip `a5788a6` (draft PR #57, not merged). Read `reports/exp047_final.md`. **ST3 is frozen on EXP-046 ABC: start no other ST3 experiment.** The only ST3 actions left are the owner's GPU rehearsal with the EXP-046 package before 8 January and the 10 January run.
 - **EXP-046** (three K1-head upgrades, CPU only; **closed CHANGED → ABC 2026-12-25**) is the worktree `runs/exp046/review/` on `codex/exp046-k1-heads`, branched from the EXP-045 tip `4686fa7` (draft PR #56, not merged). Read `reports/exp046_final.md` and `docs/exp046_january.md`.
 - **EXP-045** (final train+val refit of R1 and the January pipeline; **closed COMPLETE 2026-12-25**) is the worktree `runs/exp045/review/` on `codex/exp045-final-refit`, branched from the EXP-044 closure `a1f9718` (draft PR #55, not merged). Read `reports/exp045_final.md` and the January runbook `docs/exp045_evaluation.md`.
@@ -21,6 +22,7 @@
 
 ## Current competition position
 
+- **ST2 (ST2-001, S4 = kriging on ST3): Development 0.688627 bits** (lower is better; official blend 0.795384), CV 0.638404. Not hosted. January: `notebooks/ST2_January.ipynb` with `st2_test.csv` (17 January) and `st3_fullgrid_predictions.csv`; submissions close 31 January 23:59 UTC.
 - **Organizer ruling (issue #2, 2026-12-07):** pretrained VLMs, frozen or fine-tuned, are allowed when ST3 inference uses only the image and the target language; original ArtELingo/ArtEmis annotations are allowed except for paintings in `phase_inputs/test/` (filter against `st3_test.csv`, 10 Jan); train + val may be used in the Evaluation phase; unlabeled images, including evaluation images, may be used. `UNCONFIRMED_QWEN_ST3` is resolved to `CONFIRMED_ELIGIBLE (organizer ruling 2026-12-07)`; archived ZIPs keep their old label. The January pipeline must accept any pair list, decoys included, deterministically (`tests/test_january_pairs.py`). Details: `docs/competition.md`.
 - **EXP-043 (B2 wrapper on P2): closed NO_CHANGE 2026-12-10; best ZIP unchanged (`e7a48d8f…`).** W0 ≈ K1 alone in Contrast (+0.0002, n.s.); C6 earns weight (+0.20 C6 over K +0.0019, CI > 0), CS-CVA-3 does not. W5 passed every check but the argmax-only rule never evaluated it (recorded flaw; future rules evaluate the best passing row, and gates compare against the bare core). K1r failed. Report `reports/exp043_final.md`, audit `runs/exp043/closure/audit.json`. No successor designed.
 - **Previous incumbent: EXP-042 `B2_K1_cscva3`** (= EXP-043 W0 = EXP-044 R0; best ZIP `e7a48d8f9fa0189dbd1714771fe9f7114985bb5cfcb5c39cb125161b02736d6e`), owner-reported hosted Development **0.4799 (#1081155)**, local 0.479926. K1 = round6(0.5 FR + 0.5 V2) + neighborhood correction, inside the same B2 recipe. Qwen (V2, C6) eligible (ruling 2026-12-07); no MetaCLIP 2 in its core.
@@ -43,5 +45,5 @@
 
 - Do not start Kaggle/Colab GPU runs. Development gold is scorer-only. Never use hidden Evaluation labels or external annotations of evaluation artworks.
 - Export validated ZIPs for every completed fit, but never upload to Codabench.
-- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), the EXP-043 draft PR, the EXP-044 draft PR, the EXP-045 draft PR, the EXP-046 draft PR or the EXP-047 draft PR, and push only on an explicit owner request.
-- The owner plans to reuse the Track 3 model plus an adapter for Track 2 later; not started.
+- Do not merge PR #44, the EXP-038 draft PR, draft PR #50, draft PR #51 or draft PR #52 (EXP-042), the EXP-043 draft PR, the EXP-044 draft PR, the EXP-045 draft PR, the EXP-046 draft PR, the EXP-047 draft PR or the ST2-001 draft PR, and push only on an explicit owner request.
+- ST2 uses the frozen ST3 predictions as its prior mean (ST2-001). After any change to `src/st2/core.py` or the model, rebuild the notebook with `scripts/st2_build_notebook.py`.
