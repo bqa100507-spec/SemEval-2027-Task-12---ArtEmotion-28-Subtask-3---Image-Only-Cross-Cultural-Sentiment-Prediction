@@ -9,7 +9,8 @@ the ZIPs that the package's own, un-updated runtime writes. K1 is real; model fe
 
 ``--experiment exp046`` checks the EXP-046 package instead: its worker is ``deploy_exp046``, decoy pairs are added, and
 the third variant is the EXP-045 package (``--parent-b64``) on the same input: the two fallback ZIPs must be identical
-and the two primary ZIPs must differ.
+and the two primary ZIPs must differ. ``--experiment exp047`` does the same with the EXP-046 package as the parent; the
+EXP-046 notebook then gets the new file through its own ``PACKAGE_INPUT`` and ``PACKAGE_SHA256`` settings.
 """
 
 import argparse
@@ -28,7 +29,7 @@ def notebook_cells(path):
     return ["".join(c["source"]) for c in cells if c["cell_type"] == "code"]
 
 
-def run_cells(code, root, package_sha):
+def run_cells(code, root, package_sha, package_input=""):
     """Every cell up to the launch; returns the launch command (not run)."""
     calls, real = [], subprocess.run
 
@@ -43,7 +44,8 @@ def run_cells(code, root, package_sha):
         for i, cell in enumerate(code[:-1]):
             cell = cell.replace('Path("/kaggle/', f'Path("{root.as_posix()}/')  # not inside the embedded files
             cell = cell.replace("AUTHORIZE_RUN = False", "AUTHORIZE_RUN = True").replace(
-                'PACKAGE_SHA256 = ""', f'PACKAGE_SHA256 = "{package_sha}"')
+                'PACKAGE_SHA256 = ""', f'PACKAGE_SHA256 = "{package_sha}"').replace(
+                'PACKAGE_INPUT = ""', f'PACKAGE_INPUT = "{package_input}"')
             if i == len(code) - 2:
                 scope["stream"] = lambda command, **kwargs: calls.append(command)
             exec(compile(cell, f"cell{i}", "exec"), scope)
@@ -84,8 +86,8 @@ def main():
     parser.add_argument("--overlay-sha")
     parser.add_argument("--paintings", type=int, default=342)
     parser.add_argument("--variant", choices=("grid", "nogrid", "original", "parent"))
-    parser.add_argument("--experiment", choices=("exp045", "exp046"), default="exp045")
-    parser.add_argument("--parent-b64", type=Path, help="exp045_january.b64, with --experiment exp046")
+    parser.add_argument("--experiment", choices=("exp045", "exp046", "exp047"), default="exp045")
+    parser.add_argument("--parent-b64", type=Path, help="the previous package, with --experiment exp046 or exp047")
     parser.add_argument("--worker", default="deploy_exp045")
     parser.add_argument("--package", type=Path)
     args = parser.parse_args()
@@ -110,14 +112,15 @@ def main():
     shutil.copyfile(args.b64, mount / f"package/{args.experiment}_january.b64")
     shutil.copytree(args.base, mount / "base/exp037_inputs")
     official = dry45.fake_test(output / "official", args.paintings)
-    if args.experiment == "exp046":  # decoy pairs, two of the languages without any n >= 5 training pair
+    if args.experiment != "exp045":  # decoy pairs, two of the languages without any n >= 5 training pair
         frame = pd.read_csv(official / "st3_test.csv", dtype=str)
         some = frame.drop_duplicates("painting").iloc[::5]
         frame = pd.concat([frame, *[some.assign(language=l) for l in ("English", "IsiXhosa", "Kazakh")]])
         frame.sample(frac=1., random_state=46).to_csv(official / "st3_test.csv", index=False, lineterminator="\n")
     (mount / "test").mkdir()
     package_january_inputs.package(official / "st3_test.csv", official, mount / "test/january_inputs.zip")
-    command = run_cells(notebook_cells(args.notebook), output, args.package_sha)
+    command = run_cells(notebook_cells(args.notebook), output, args.package_sha,
+                        (mount / "package/exp047_january.b64").as_posix() if args.experiment == "exp047" else "")
     runtime, package = Path(command[2]).resolve().parents[1], Path(command[command.index("--package") + 1])
     base = Path(command[command.index("--base") + 1])
     ctx = worker.Context(base=args.base, overlay=args.overlay, root=output / "ctx", output=output / "ctx",
@@ -130,7 +133,8 @@ def main():
                                  "mount": str(mount), "interpreters": str(output / "interpreters.json"),
                                  "settings": settings})
     runs, processes = {}, {}
-    new = args.experiment == "exp046"
+    new = args.experiment != "exp045"
+    parent_worker = "deploy_exp046" if args.experiment == "exp047" else "deploy_exp045"
     third, third_package = "original", package
     if new:
         from hashlib import sha256
@@ -143,7 +147,7 @@ def main():
                 third_package / "c6/trainval/inference.pt"):
             raise ValueError("The two packages hold different C6 train+val adapters")
     for variant, source in (("grid", runtime), ("nogrid", runtime), (third, third_package / "runtime")):
-        deploy_name = "deploy_exp046" if new and variant != "parent" else "deploy_exp045"
+        deploy_name = parent_worker if variant == "parent" or not new else "deploy_exp046"
         log = (output / f"{variant}.log").open("w", encoding="utf-8")
         processes[variant] = subprocess.Popen(
             [sys.executable, str(Path(__file__).resolve()), "--variant", variant, "--worker", deploy_name,
@@ -161,7 +165,7 @@ def main():
         mine, old = runs["grid"]["zips"], runs["parent"]["zips"]
         same &= mine[worker.deploy.FALLBACK_ZIP] == old[worker.deploy.FALLBACK_ZIP]
         if mine[worker.deploy.PRIMARY_ZIP] == old[worker.deploy.PRIMARY_ZIP]:
-            problems.append("the primary system is still the EXP-045 one")
+            problems.append("the primary system is still the parent's")
         if Path(command[2]).name != "january_kaggle_exp046.py":
             problems.append(f"the notebook launches {command[2]}")
     else:

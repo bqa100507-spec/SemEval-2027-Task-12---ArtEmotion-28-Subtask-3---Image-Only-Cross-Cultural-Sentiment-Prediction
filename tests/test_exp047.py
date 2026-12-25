@@ -1,6 +1,7 @@
 """EXP-047 bank and rule on small synthetic data."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,9 @@ from st3 import exp047 as plan
 from st3.data import KEYS
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import package_exp047 as packer  # noqa: E402
+
 CONFIG = json.loads((ROOT / "configs/exp047.json").read_text())
 LANGUAGES = ("Hausa", "Korean", "Tamil", "Urdu")
 
@@ -109,3 +113,33 @@ def test_grid_is_the_registered_one():
     assert {n: (c["bank"], c["C6"]) for n, c in CONFIG["grid"].items()} == {
         "Q0": ("n5", .2), "Q1": ("n5", .1), "Q2": ("n5", .3), "Q3": ("n1", .2), "Q4": ("n1", .1), "Q5": ("n1", .3)}
     assert sorted(CONFIG["decision"]["tie_order"]) == list(plan.ROWS)
+
+
+# The package.
+
+def parent_package():
+    import package_exp046 as p46
+
+    files = {"c6/trainval/a.pt": b"c6", "k1/trainonly/heads.npz": b"r1", "k1/trainval/heads.npz": b"heads",
+             "k1/trainval/banks.npz": b"old", "k1/trainval/manifest.json": b"{}", "runtime/scripts/a.py": b"a"}
+    meta = {"experiment": "EXP-046", "source": "s46", "files": {n: packer.digest(c) for n, c in files.items()}}
+    return files | {packer.META: p46.as_json(meta), "export_manifest.json": p46.as_json({"identity": "i"})}
+
+
+def test_package_changes_only_the_bank():
+    parent = parent_package()
+    bundle = {"heads.npz": b"heads", "banks.npz": b"new", "manifest.json": b'{"bank_row": "Q3"}'}
+    files = packer.package_files(parent, bundle)
+    assert {n for n in files if files[n] != parent.get(n)} == set(packer.CHANGED)
+    meta = json.loads(files[packer.META])
+    assert (meta["experiment"], meta["source"], meta["bank_row"]) == ("EXP-047", "s46", "Q3")
+    assert meta["files"] == {n: packer.digest(c) for n, c in files.items() if n not in packer.CHANGED[:2]}
+    with pytest.raises(ValueError, match="Unexpected package changes"):
+        packer.package_files(parent, bundle | {"heads.npz": b"other"})
+    with pytest.raises(ValueError, match="own manifest"):
+        packer.package_files(parent | {"runtime/scripts/a.py": b"edited"}, bundle)
+
+
+def test_january_notebook_accepts_the_new_package_through_its_settings():
+    text = (ROOT / "notebooks/ST3_January_EXP046_Kaggle.ipynb").read_text(encoding="utf-8")
+    assert r'PACKAGE_INPUT = \"\"' in text and "found = [Path(PACKAGE_INPUT)] if PACKAGE_INPUT else" in text

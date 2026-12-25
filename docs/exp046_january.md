@@ -1,5 +1,7 @@
 # January note for the owner (EXP-046 package)
 
+> **Superseded (2026-12-25)** by the [EXP-047 note](exp047_january.md). This package stays as the ready alternative.
+
 **On 10 January attach `exp046_january.b64`, not `exp045_january.b64`,** and run `notebooks/ST3_January_EXP046_Kaggle.ipynb`. The [EXP-045 runbook](exp045_evaluation.md) covers the remaining steps, stop messages and the ST2 full grid; they have not changed.
 
 | | |
