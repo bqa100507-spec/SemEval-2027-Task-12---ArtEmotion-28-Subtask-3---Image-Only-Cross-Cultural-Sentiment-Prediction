@@ -1,0 +1,36 @@
+{
+  "experiment": "EXP-046",
+  "title": "Three K1-head upgrades on P2 (CPU only)",
+  "owner_approval": "2026-12-25",
+  "parent": "EXP-045 closure 4686fa7",
+  "frozen_before_scoring": {
+    "all_pairs": "arm C and ABC add every pair with 1-4 binary votes of the same fitting paintings, in all 28 languages; IsiNdebele, IsiXhosa and Kazakh have such pairs only",
+    "excluded_paintings": "one train and one val painting have no pair with five votes; they are in neither P2 nor the training population and stay out",
+    "landmarks": "2,048 were requested, but a P2 fold trains on 1,068 paintings and train+val on 1,656, so every fitting painting is a landmark and the approximation is exact on the training images",
+    "landmark_scope": "the paintings of each fit: the outer training fold for outer heads, the inner fitting part for bank predictions",
+    "emotion_softmax": "symmetric softmax, every class with the ridge of the binary head; the sub5 term is one intercept per language and class",
+    "ABC_v2_part": "round6 of the equal-weight mean of the linear, kernel and 8-emotion probabilities",
+    "nested_rule": "the 4-win minimum also applies on four folds, so every one of them must be won; no passing row counts as a zero held-out delta"
+  },
+  "kernel": {"degree": 3, "landmarks": 2048, "seed": 204601, "relative_eigenvalue_floor": 1e-10},
+  "final_weights": {"K1": 0.8, "C6": 0.2},
+  "test_like_excluded": ["English", "Arabic", "Chinese"],
+  "threads": 2,
+  "decision": {
+    "reference": "R1",
+    "minimum_fold_wins": 4,
+    "maximum_log_loss_delta": 0.003,
+    "tie_tolerance": 0.0005,
+    "tie_order": ["C", "A", "B", "ABC"],
+    "bootstrap_seed": 204602,
+    "bootstrap_draws": 20000,
+    "trim_fraction": 0.05
+  },
+  "inputs": {
+    "overlay_manifest_sha256": "b9460f32023325f4a9aa4f5709c00a0c2479cac4bb8cb2e722a682203036ec94",
+    "base_manifest_sha256": "026720f406c02236aeaf5bfdc806853816323b66267f81f0e3e2dbbfe1ce7e0e",
+    "exp044_rows_sha256": "e9a89ae8d164c0364d6a888a34a3b6b1f3ac82317a3529317a776ff54af1abf0",
+    "exp043_c6_oof_sha256": "401ff1b13e719c7822b72c681a1c111281a9b1c4e12579400567a97399f261fa",
+    "exp043_k1_sha256": "6af9a0157f37f199c8c61993891709c30d88fed44ec972cc8770f8282ac498d7"
+  }
+}

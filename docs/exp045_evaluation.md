@@ -1,5 +1,7 @@
 # ST3 January runbook (10–16 January 2027 UTC)
 
+> **Superseded for the primary system (2026-12-25).** Attach the EXP-046 package and use its notebook: [January note](exp046_january.md). The steps, stop messages and full-grid section below still apply. The EXP-045 package stays as the backup.
+
 Status: **ready.** The EXP-045 run finished and passed its audit ([report](../reports/exp045_final.md)). The notebook is
 `notebooks/ST3_January_Kaggle.ipynb`; use the version from 2026-12-25 or later, which also writes the full grid.
 The owner runs it and uploads the ZIP by hand.
