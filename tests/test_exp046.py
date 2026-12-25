@@ -213,14 +213,15 @@ def test_v2_part_averages_and_rounds():
     assert plan.v2_part(frame, plan.RECIPES["ABC"][1])[0] == .233333
 
 
-def test_optimizer_restarts_when_the_reduction_test_stops_early():
-    scale = np.array([1., 1e-3])
+def test_optimizer_continues_when_the_reduction_test_stops_early():
+    scale = np.logspace(0, -3, 30)
 
     def loss_grad(theta):
-        return float(.5 * np.sum(scale * (theta - 1) ** 2)), scale * (theta - 1)
+        return float(.5 * np.sum(scale * (theta - 1) ** 2)) + 1, scale * (theta - 1)
 
-    loose = RULE | {"ftol": 1e-3}
-    best, receipt = plan._optimize(loss_grad, np.array([5., -300.]), loose)
-    assert receipt["max_abs_gradient"] <= RULE["max_final_gradient"] and np.abs(best - 1).max() < 1e-2
+    _, receipt = plan._optimize(loss_grad, np.zeros(30), RULE | {"ftol": 1e-8})
+    assert receipt["continued"] and receipt["max_abs_gradient"] <= RULE["max_final_gradient"]
+    _, receipt = plan._optimize(loss_grad, np.zeros(30), RULE)
+    assert not receipt["continued"]
     with pytest.raises(RuntimeError, match="did not converge"):
-        plan._optimize(lambda t: (1., np.ones(2)), np.zeros(2), loose)
+        plan._optimize(lambda t: (float(t.sum()), np.ones(2)), np.zeros(2), RULE | {"maxiter": 2})

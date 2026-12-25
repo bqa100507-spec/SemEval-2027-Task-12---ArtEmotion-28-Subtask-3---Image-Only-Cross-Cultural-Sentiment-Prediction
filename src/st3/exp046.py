@@ -94,20 +94,20 @@ class EmotionHead:
         return out
 
 
-def _optimize(loss_grad, theta, rule, restarts=5):
-    """The recipe's L-BFGS settings. If the relative-reduction test stops it just above the gradient limit, it restarts
-    from that point: same objective, same limits."""
+def _optimize(loss_grad, theta, rule):
+    """The recipe's L-BFGS settings. If its relative-reduction test stops just above the gradient limit, the search
+    goes on from that point without that test (stricter, same objective) until the same gradient limit holds."""
     started, iterations, evaluations, size = perf_counter(), 0, 0, len(theta)
-    for attempt in range(restarts + 1):
+    for stage, ftol in enumerate((rule["ftol"], 0.)):
         fitted = minimize(loss_grad, theta, jac=True, method="L-BFGS-B", options={
-            "gtol": rule["gtol"], "ftol": rule["ftol"], "maxiter": rule["maxiter"], "maxls": 40})
+            "gtol": rule["gtol"], "ftol": ftol, "maxiter": rule["maxiter"], "maxls": 40})
         theta, norm = fitted.x, float(np.linalg.norm(fitted.jac, ord=np.inf))
         iterations, evaluations = iterations + int(fitted.nit), evaluations + int(fitted.nfev)
-        if not fitted.success or not np.isfinite(fitted.fun) or norm <= rule["max_final_gradient"]:
+        if not np.isfinite(fitted.fun) or norm <= rule["max_final_gradient"]:
             break
-    if not fitted.success or not np.isfinite(fitted.fun) or not norm <= rule["max_final_gradient"]:
+    if not np.isfinite(fitted.fun) or not norm <= rule["max_final_gradient"]:
         raise RuntimeError(f"Head did not converge: {fitted.message}, gradient infinity norm {norm:.3g}")
-    return theta, {"parameters": size, "iterations": iterations, "evaluations": evaluations, "restarts": attempt,
+    return theta, {"parameters": size, "iterations": iterations, "evaluations": evaluations, "continued": stage > 0,
                    "reason": str(fitted.message), "objective": float(fitted.fun), "max_abs_gradient": norm,
                    "seconds": perf_counter() - started}
 
