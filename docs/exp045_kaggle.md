@@ -1,6 +1,7 @@
 # EXP-045 Kaggle handoff — final train+val refit of R1 and the January rehearsal
 
-Status: **prepared, not run.** Owner approval 2026-12-23. Nothing is selected here and Development scores nothing: its
+**Closed COMPLETE (2026-12-25):** see [the final report](../reports/exp045_final.md). Status at handoff: **prepared, not
+run.** Owner approval 2026-12-23. Nothing is selected here and Development scores nothing: its
 85 paintings are training data in this experiment (organizer ruling 2026-12-07). The Kaggle run, including fixes, must
 be finished by about 3 January 2027; 4–8 January is reserved for rehearsal fixes; the ST3 window is 10–16 January 2027
 UTC.
