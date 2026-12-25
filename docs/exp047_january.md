@@ -1,8 +1,8 @@
 # January note for the owner (EXP-047 package)
 
-**On 10 January attach `exp047_january.b64`** and run the same notebook, `notebooks/ST3_January_EXP046_Kaggle.ipynb`. This is the package the pre-registered rule selected. Its Development score is 0.0090 below EXP-046 while its P2 gain is only 0.0009 ([report](../reports/exp047_final.md)). You may keep `exp046_january.b64` instead; decide before the rehearsal, because the rehearsal must run the package you will use.
+**On 10 January attach `exp047_january.b64`** and run the same notebook, `notebooks/ST3_January_EXP046_Kaggle.ipynb`. This is the package the pre-registered rule selected. Its Development score is 0.0090 below EXP-046 while its P2 gain is only 0.0009 ([report](../reports/exp047_final.md)). **Owner decision 2026-12-25: keep EXP-047**, knowing both numbers. Rehearse this package; `exp046_january.b64` stays as the backup.
 
-| | EXP-047 (selected by the rule) | EXP-046 (alternative) |
+| | EXP-047 (use this) | EXP-046 (backup) |
 | --- | --- | --- |
 | Package | `runs/exp047/handoff/exp047_january.b64` | `runs/exp046/handoff/exp046_january.b64` |
 | `PACKAGE_SHA256` | `7ff74663d07a639ed46e374baf52e4482f4f6972f33831688e63b6cbe4fbe9ef` | `c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733` |
@@ -23,6 +23,6 @@ Submit `st3_primary_submission.zip`. The fallback is still R1 train-only. The [E
    ..\..\..\.venv\Scripts\python.exe scripts\make_exp046_rehearsal.py check --rehearsal ..\..\exp046\rehearsal --reference ..\handoff\rehearsal_reference.csv --downloads <folder with the two ZIPs>
    ```
 
-   Both entries must say `"passed": true`. If you rehearse EXP-046 instead, use `--reference ..\..\exp046\handoff\rehearsal_reference.csv`.
+   Both entries must say `"passed": true`. For an EXP-046 run, use `--reference ..\..\exp046\handoff\rehearsal_reference.csv`.
 
-**Do not submit the rehearsal ZIPs**, and detach the rehearsal dataset before 10 January. If only the primary fails, use the EXP-045 package with `notebooks/ST3_January_Kaggle.ipynb`. If the fallback fails too, stop: the problem is in the shared feature path.
+**Do not submit the rehearsal ZIPs**, and detach the rehearsal dataset before 10 January. If only the primary fails, use the EXP-045 package with `notebooks/ST3_January_Kaggle.ipynb`; it was rehearsed on real GPUs, while EXP-046 was not. If the fallback fails too, stop: the problem is in the shared feature path.

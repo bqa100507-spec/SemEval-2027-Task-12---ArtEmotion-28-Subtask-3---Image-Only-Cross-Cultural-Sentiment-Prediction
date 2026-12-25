@@ -53,6 +53,8 @@ Development has 82 scored paintings against 1,335 on P2. It is weaker evidence, 
 
 Hosted check of the reference: the owner reported EXP-046 ABC train-only at **0.4935 (#1177189)**, matching local 0.493472. Validated Development ZIP of the train-only Q3, not uploaded: `runs/exp047/closure/submissions/exp047_Q3_trainonly_submission.zip`, SHA-256 `3f1655772da19d6f57f55ba337324769cc7ce380c79705c88bb6281ea946b5c7`.
 
+**Owner decision (2026-12-25): keep the EXP-047 package for January**, after seeing both the P2 and the Development numbers.
+
 ## Leak test and replays
 
 - **Leak test: PASS on all five folds.** Every annotation outside the training fold was replaced with a random emotion, and the query pairs got random vote counts. All six ABC heads (outer and inner fits), both banks and K1′ stayed identical.
