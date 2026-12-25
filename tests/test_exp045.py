@@ -368,7 +368,8 @@ def test_notebooks_compile_and_pin_the_handoff():
     import build_exp045_notebook as builder
 
     handoff = {"source": "s" * 40, "base_manifest_sha256": "a" * 64, "base_zip_sha256": "b" * 64,
-               "manifest_sha256": "c" * 64, "archive_sha256": "d" * 64}
+               "manifest_sha256": "c" * 64, "archive_sha256": "d" * 64,
+               "runtime_sha256": {n: "e" * 64 for n in builder.PATCHED}}
     for notebook in (builder.build(handoff), builder.build_january(handoff)):
         code = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"]
         for cell in code:
@@ -398,7 +399,7 @@ def january(built, full, tmp_path_factory):
     return ctx, package, dry.fake_test(tmp / "official")
 
 
-def january_run(built, january, tmp_path, package=None, csv=None, root=None, mount=None):
+def january_run(built, january, tmp_path, package=None, csv=None, root=None, mount=None, **options):
     import deploy_exp045 as deploy
     import dry_run_exp045 as dry
 
@@ -422,7 +423,7 @@ def january_run(built, january, tmp_path, package=None, csv=None, root=None, mou
     pinned = read((package or default) / deploy.PACKAGE)["config_sha256"]
     with fx.feature_workers(built, backend.settings), mock.patch.object(
             deploy, "sha", lambda p: pinned if Path(p) == deploy.ROOT / "configs/exp045.json" else real(p)):
-        return deploy.january(args, stages=stages), args, dry
+        return deploy.january(args, stages=stages, **options), args, dry
 
 
 def test_january_writes_two_deterministic_zips(built, january, tmp_path):
@@ -434,6 +435,60 @@ def test_january_writes_two_deterministic_zips(built, january, tmp_path):
     assert len(set(state["sha256"].values())) == 2
     receipt = read(args.output / "inference_receipt.json")
     assert receipt["population_guard"]["overlap"] == 0 and receipt["rehearsal"] is False
+
+
+def test_the_full_grid_never_changes_the_submissions(built, january, tmp_path):
+    import deploy_exp045 as deploy
+
+    official = pd.read_csv(january[2] / "st3_test.csv", dtype=str)
+    on, args, _ = january_run(built, january, tmp_path / "on")
+    off, bare, _ = january_run(built, january, tmp_path / "off", grid=False)
+    for name in (deploy.PRIMARY_ZIP, deploy.FALLBACK_ZIP):
+        assert (args.output / name).read_bytes() == (bare.output / name).read_bytes()
+    assert not (bare.output / deploy.FULLGRID).exists() and "fullgrid" not in off
+    table = pd.read_csv(args.output / deploy.FULLGRID, dtype={"painting": str})
+    assert list(table.columns) == ["painting", "language", "p_primary", "p_fallback"]
+    assert len(table) == official.painting.nunique() * len(fx.LANGUAGES)
+    assert set(map(tuple, table[KEYS].to_numpy())) == {(p, l) for p in official.painting for l in fx.LANGUAGES}
+    receipt = read(args.output / "inference_receipt.json")["fullgrid"]
+    assert receipt["sha256"] == sha(args.output / deploy.FULLGRID) == on["fullgrid"]["sha256"]
+    assert max(receipt["max_abs_difference_grid_pass_vs_submission"].values()) == 0
+    known = official.loc[official.language.isin(fx.LANGUAGES)]
+    assert receipt["official_rows"] == len(known) and receipt["official_rows_outside_grid"] == len(official) - len(known)
+    from st3 import submission
+
+    sent = submission.validate_archive(args.output / deploy.PRIMARY_ZIP, official[data.INPUT_COLUMNS])
+    both = sent.merge(table, on=KEYS)
+    assert len(both) == len(known) and both.p_positive.equals(both.p_primary)
+    shuffled = tmp_path / "shuffled.csv"
+    official.sample(frac=1., random_state=9).to_csv(shuffled, index=False)
+    again, other, _ = january_run(built, january, tmp_path / "again", csv=shuffled, root=january[2])
+    assert again["fullgrid"]["sha256"] == on["fullgrid"]["sha256"]
+
+
+def test_a_full_grid_failure_keeps_the_submissions(built, january, tmp_path):
+    import deploy_exp045 as deploy
+
+    good, _, _ = january_run(built, january, tmp_path / "good", grid=False)
+    with mock.patch.object(deploy, "grid_inputs", side_effect=RuntimeError("CUDA OOM")):
+        state, args, _ = january_run(built, january, tmp_path / "bad")
+    assert state["state"] == "COMPLETE" and state["sha256"] == good["sha256"]
+    assert state["fullgrid"] == {"state": "FAILED", "reason": "RuntimeError: CUDA OOM"}
+    assert read(args.output / "january_status.json") == state
+    assert not (args.output / deploy.FULLGRID).exists()
+    assert all(sha(args.output / n) == d for n, d in state["sha256"].items())
+
+
+def test_january_notebook_updates_only_the_pinned_runtime_files():
+    import build_exp045_notebook as builder
+
+    handoff = {"runtime_sha256": {n: "e" * 64 for n in builder.PATCHED}}
+    found = builder.updates(handoff)
+    committed = json.loads((ROOT / "notebooks/ST3_January_Kaggle.ipynb").read_text(encoding="utf-8"))
+    cells = ["".join(c["source"]) for c in committed["cells"]]
+    for name, update in found.items():  # the committed notebook carries this checkout's files
+        assert update["text"] == (ROOT / name).read_text(encoding="utf-8")
+        assert any(update["sha256"] in c and json.dumps(update["text"]) in c for c in cells), name
 
 
 def test_january_finds_the_upload_form(built, january, tmp_path):

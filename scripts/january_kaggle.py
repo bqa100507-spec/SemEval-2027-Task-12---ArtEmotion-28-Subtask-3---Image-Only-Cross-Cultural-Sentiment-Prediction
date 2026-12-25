@@ -1,6 +1,7 @@
 """Launch the January inference on Kaggle: pinned environments, then ``deploy_exp045.py january``.
 
-Runs from the runtime inside the EXP-045 January package. The environments are the EXP-045 ones (same launcher code).
+Runs from a copy of the January package's runtime (the notebook applies its pinned file updates to that copy; the
+package itself stays as exported). The environments are the EXP-045 ones (same launcher code).
 """
 
 import argparse
@@ -16,7 +17,7 @@ from st3.exp036_io import read
 
 def main(args, output):
     package = args.package.resolve()
-    runtime = package / "runtime"
+    runtime = Path(__file__).resolve().parents[1]
     scratch = Path("/kaggle/temp/st3_january")
     scratch.mkdir(parents=True, exist_ok=True)
     env = environment(scratch)

@@ -13,7 +13,10 @@ the EXP-045 January package (``exp045_january``: both K1 bundles, the C6-4B adap
    EXP-044 R1 system), both validated and byte-deterministic, and ``inference_receipt.json``.
 
 ``january`` is the notebook's entry point: Validate (package, base, test files, population), ``infer``, Submission
-validation, Export to ``/kaggle/working``. Only artwork pixels and the target language reach a model. The rehearsal in the EXP-045 Kaggle run calls the same
+validation, Export to ``/kaggle/working``, then Full grid: ``st3_fullgrid_predictions.csv`` with both systems on every
+evaluation painting x every trained language, for ST2. The grid starts after both ZIPs are exported and cannot change
+them; its failure is recorded and leaves the submissions valid. Only artwork pixels and the target language reach a model.
+The rehearsal in the EXP-045 Kaggle run calls the same
 ``infer`` function; it differs only in ``rehearsal=True``, which skips the population guard.
 """
 
@@ -51,6 +54,7 @@ from st3.exp038_io import Clock, load_features, write_submission  # noqa: E402
 CHILD = ROOT / "scripts/exp045_child.py"
 PACKAGE = "january_package.json"
 PRIMARY_ZIP, FALLBACK_ZIP = "st3_primary_submission.zip", "st3_fallback_submission.zip"
+FULLGRID = "st3_fullgrid_predictions.csv"
 
 
 class Backend(r43.Backend):
@@ -265,6 +269,71 @@ def context(config, root, interpreters, hours, snapshots=None):
                            script=CHILD)
 
 
+# Full grid for ST2.
+
+def grid_languages(package):
+    """The trained languages, from both C6 bundles (they must agree)."""
+    found = {tuple(sorted(read(p)["languages"])) for p in sorted((package / "c6").glob("*/bundle.json"))}
+    if len(found) != 1:
+        raise ValueError("The C6 bundles do not share one language list")
+    return list(found.pop())
+
+
+def grid_inputs(inputs, languages):
+    """Every requested painting x every trained language, in painting then language order."""
+    unique = inputs[["painting", "image"]].drop_duplicates().sort_values("painting", ignore_index=True)
+    if unique.painting.duplicated().any():
+        raise ValueError("A painting has more than one image")
+    return unique.merge(pd.DataFrame({"language": languages}), how="cross")[["painting", "language", "image"]]
+
+
+def fullgrid(package, input_csv, images, inference, stages, output, *, log=print):
+    """``output`` gets painting, language, p_primary, p_fallback for the whole grid. Reads the finished ``inference``
+    folder (features, ZIPs) and never writes to it. Officially requested pairs carry the submitted values; the other
+    pairs come from a separate C6 pass, so the submission path is untouched."""
+    package, inference, tick = Path(package), Path(inference), time.time()
+    config, meta = stages.config, read(package / PACKAGE)
+    inputs = read_input(input_csv, read(ROOT / "configs/e50_inference.json")["official_languages"])
+    hashes = read(inference / "inference_receipt.json")["image_sha256"]
+    languages = grid_languages(package)
+    grid = grid_inputs(inputs, languages)
+    scratch = stages.scratch / "fullgrid"
+    scratch.mkdir(parents=True)
+    grid.to_csv(scratch / "grid.csv", index=False, lineterminator="\n")
+    unique = grid.drop_duplicates("painting").set_index("painting").image
+    with np.load(inference / "features.npz", allow_pickle=False) as saved:
+        row = {d: i for i, d in enumerate(saved["image_sha256"].tolist())}
+        at = [row[hashes[name]] for name in unique]
+        test = {n: pd.DataFrame(saved[n][at], index=unique.index) for n in saved.files if n != "image_sha256"}
+    primary = meta["composition"]["primary_c6"]
+    bundles = {name: package / "c6" / name for name in dict.fromkeys(("trainonly", primary))}
+    c6, _ = Stages(stages.backend, config, scratch, stages.cache_dir).c6(bundles, scratch / "grid.csv", images)
+    frames = {n: science.canonical(submission.read_predictions(r["csv"], grid), grid) for n, r in c6.items()}
+    k1 = k1_predictions(package, grid, test, config)
+    table, differences = grid[KEYS].copy(), {}
+    for column, archive, k1_name, c6_name in (("p_primary", PRIMARY_ZIP, "trainval", primary),
+                                              ("p_fallback", FALLBACK_ZIP, "trainonly", "trainonly")):
+        mine = plan.final(k1[k1_name], frames[c6_name], grid, config)[submission.COLUMNS]
+        submitted = submission.validate_archive(inference / archive, inputs)[submission.COLUMNS].rename(
+            columns={"p_positive": "submitted"})
+        both = grid[KEYS].merge(submitted, on=KEYS, how="left", validate="one_to_one").submitted.to_numpy(dtype=float)
+        fresh, official = mine.p_positive.to_numpy(dtype=float), ~np.isnan(both)
+        differences[column] = float(np.abs(fresh[official] - both[official]).max()) if official.any() else 0.
+        table[column] = np.where(official, both, fresh)
+        plan.check_final(grid[KEYS].assign(p_positive=table[column].to_numpy()), grid, column)
+    output = Path(output)
+    temporary = output.with_name(output.name + ".tmp")
+    table.to_csv(temporary, index=False, lineterminator="\n", float_format="%.6f")
+    temporary.replace(output)
+    log(f"Full grid: {len(table)} rows ({len(unique)} paintings x {len(languages)} languages) in "
+        f"{time.time() - tick:.0f}s")
+    return {"file": output.name, "sha256": sha(output), "rows": len(table), "paintings": len(unique),
+            "languages": languages, "official_rows": int(official.sum()),
+            "official_rows_outside_grid": int(len(inputs) - official.sum()),
+            "max_abs_difference_grid_pass_vs_submission": differences, "seconds": time.time() - tick,
+            "note": "for ST2; official rows carry the submitted values; not part of any ST3 submission"}
+
+
 # The January notebook's stages.
 
 UPLOAD = "january_inputs.json"
@@ -356,14 +425,15 @@ def january_validate(package, base, base_sha, input_csv, images_root):
             "languages": sorted(inputs.language.unique()), "input_sha256": sha(Path(input_csv))}
 
 
-def january(args, stages=None):
-    """Validate -> infer -> Submission validation -> Export; ``january_status.json`` records where it stands."""
+def january(args, stages=None, grid=True):
+    """Validate -> infer -> Submission validation -> Export -> Full grid; ``january_status.json`` records where it
+    stands. The state is COMPLETE once the ZIPs are exported; the grid only adds its own ``fullgrid`` entry."""
     args.work.mkdir(parents=True, exist_ok=True)
     args.output.mkdir(parents=True, exist_ok=True)
     config = read(ROOT / "configs/exp045.json")
     ctx = context(config, args.work, read(args.interpreters) if args.interpreters else {}, args.hours)
     state = {"state": "IN_PROGRESS", "completed": []}
-    for name in (PRIMARY_ZIP, FALLBACK_ZIP, "inference_receipt.json"):
+    for name in (PRIMARY_ZIP, FALLBACK_ZIP, FULLGRID, "inference_receipt.json"):
         (args.output / name).unlink(missing_ok=True)
 
     def step(name, function):
@@ -386,9 +456,8 @@ def january(args, stages=None):
 
         state["validate"] = step("Validate", validate)
         out = args.work / "inference"
-        receipt = step("infer", lambda: infer(
-            args.package, test["csv"], test["root"], out,
-            stages or Stages(Backend(ctx), config, args.work / "stages", args.cache_dir), log=ctx.log))
+        stages = stages or Stages(Backend(ctx), config, args.work / "stages", args.cache_dir)
+        receipt = step("infer", lambda: infer(args.package, test["csv"], test["root"], out, stages, log=ctx.log))
         inputs = read_input(test["csv"], read(ROOT / "configs/e50_inference.json")["official_languages"])
 
         def check_archives():
@@ -412,11 +481,30 @@ def january(args, stages=None):
                   "composition": receipt["composition"], "total_seconds": receipt["total_seconds"]}
         write(args.output / "january_status.json", state)
         ctx.log(f"COMPLETE: {json.dumps(state['sha256'])}")
-        return state
     except BaseException as error:
         write(args.output / "january_status.json", state | {"state": "FAILED", "submission_produced": False,
                                                             "reason": f"{type(error).__name__}: {error}"})
         raise
+    if not grid:
+        return state
+    # Outside the submission's error handling: both ZIPs are exported and stay valid whatever happens here.
+    state |= {"stage": "Full grid", "fullgrid": {"state": "RUNNING"}}
+    write(args.output / "january_status.json", state)
+    ctx.log("Full grid (for ST2)")
+    try:
+        found = fullgrid(args.package, test["csv"], test["root"], out, stages, args.output / FULLGRID, log=ctx.log)
+        for name, digest in state["sha256"].items():
+            if sha(args.output / name) != digest:
+                raise ValueError(f"{name} changed during the full grid")
+        write(args.output / "inference_receipt.json", receipt | {"fullgrid": found})
+        state["fullgrid"] = {"state": "COMPLETE"} | found
+        state["completed"].append("Full grid")
+    except Exception as error:
+        (args.output / FULLGRID).unlink(missing_ok=True)
+        state["fullgrid"] = {"state": "FAILED", "reason": f"{type(error).__name__}: {error}"}
+        ctx.log(f"Full grid FAILED; the submissions are unaffected: {error}")
+    write(args.output / "january_status.json", state)
+    return state
 
 
 def main():
@@ -438,9 +526,10 @@ def main():
     j.add_argument("--interpreters", type=Path)
     j.add_argument("--cache-dir", type=Path, default=ROOT / "cache")
     j.add_argument("--hours", type=float, default=8.)
+    j.add_argument("--no-fullgrid", action="store_true", help="Skip st3_fullgrid_predictions.csv")
     args = parser.parse_args()
     if args.command == "january":
-        january(args)
+        january(args, grid=not args.no_fullgrid)
         return
     config = read(ROOT / "configs/exp045.json")
     ctx = context(config, args.work, read(args.interpreters), args.hours)

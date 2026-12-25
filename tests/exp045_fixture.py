@@ -28,6 +28,9 @@ from st3.exp038_io import Clock, encode_members, restore_overlay, write_submissi
 POS, NEG = sorted(data.POSITIVE), sorted(data.NEGATIVE)
 
 
+LANGUAGES = ("Arabic", "English", "Hausa", "Korean", "Thai")
+
+
 def sha(content):
     return hashlib.sha256(content).hexdigest()
 
@@ -48,7 +51,8 @@ def val_annotations(base, caption="caption"):
 
 def c6_bundle(folder):
     folder.mkdir(parents=True)
-    (folder / "bundle.json").write_text(json.dumps({"stage": "C", "epoch": 6, "parent": "archived"}), encoding="utf-8")
+    (folder / "bundle.json").write_text(json.dumps({"stage": "C", "epoch": 6, "parent": "archived", "languages": {
+        n: i for i, n in enumerate(LANGUAGES)}}), encoding="utf-8")
     (folder / "inference.pt").write_bytes(b"archived fake checkpoint")
     (folder / "seal.json").write_text(json.dumps({"identity": {"fixture": "exp037"}, "files": {
         n: sha((folder / n).read_bytes()) for n in ("bundle.json", "inference.pt")}}), encoding="utf-8")

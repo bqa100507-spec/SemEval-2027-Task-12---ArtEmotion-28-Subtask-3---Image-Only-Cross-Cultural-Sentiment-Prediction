@@ -553,10 +553,14 @@ def fake_exp045_child(command, body, settings):
             leakage = {"fold": 0, "development_in_training_list": 0, "development_in_caption_targets": 0,
                        "development_in_sampler": 0}
             frame["p_positive"] = (frame.p_positive + settings.get("replay_shift", 0.)).clip(.000001, .999999).round(6)
+        # Like the real bundles: the training languages, not only those present in Development.
+        trained = sorted(data.training_pairs(pd.read_csv(
+            base / "training/annotations.csv", dtype=str, keep_default_na=False)).language.unique())
         (folder / "bundle").mkdir(parents=True, exist_ok=True)
         frame.to_csv(folder / "heldout.csv", index=False, lineterminator="\n", float_format="%.6f")
         (folder / "bundle/inference.pt").write_bytes(b"fake checkpoint")
-        write(folder / "bundle/bundle.json", {"stage": "C", "epoch": 6, "parent": body["job"], "dry_run": True})
+        write(folder / "bundle/bundle.json", {"stage": "C", "epoch": 6, "parent": body["job"], "dry_run": True,
+                                             "languages": {n: i for i, n in enumerate(trained)}})
         write(folder / "bundle/seal.json", {"identity": {"job": body["job"]}, "files": {
             n: sha(folder / "bundle" / n) for n in ("bundle.json", "inference.pt")}})
         history = [{"stage": s, "epoch": 1, "train": {"loss": 1.}} for s in "ABC"]

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Write notebooks/EXP045_Kaggle.ipynb (pinned to one overlay) and notebooks/ST3_January_Kaggle.ipynb."""
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -71,11 +72,14 @@ Attach **three private datasets**: the EXP-037 input (`exp037_inputs.zip`), the 
 `scripts/package_january_inputs.py`, recommended, or the official `st3_test.csv` beside its `images/` folder).
 Select **GPU T4 ×2** and **Internet on**, fill in the first code cell, **Run All**.
 
-Stages: Setup → Validate → infer → Submission validation → Export. Validate stops the run when an input hash
+Stages: Setup → Validate → infer → Submission validation → Export → Full grid. Validate stops the run when an input hash
 differs, `st3_test.csv` or an image is missing, or a test painting is in the training population.
 
 Download `st3_primary_submission.zip` (train+val refit, submit this one), `st3_fallback_submission.zip` (train-only
-EXP-044 R1), `inference_receipt.json` and `january_status.json`. The owner uploads manually.
+EXP-044 R1), `st3_fullgrid_predictions.csv` (every painting in 25 languages, input for ST2; never submit it),
+`inference_receipt.json` and `january_status.json`. The owner uploads manually.
+
+The full grid runs after both ZIPs are exported. If it fails, the ZIPs are still valid.
 """
 
 JANUARY_CONFIG = """AUTHORIZE_RUN = False
@@ -135,7 +139,29 @@ package = unpack_package(found[0], PACKAGE_SHA256, TEMP / "january_package/packa
 print("Verified", len(base_manifest["files"]), "base files and the January package", PACKAGE_SHA256[:12])
 """
 
-JANUARY_LAUNCH = """command = [sys.executable, "-u", str(package / "runtime/scripts/january_kaggle.py"), "--package", str(package),
+# The package was exported before the full-grid output existed. The notebook carries the changed runtime files and
+# applies them to a copy; the package keeps its own hashes and is verified as exported.
+PATCHED = ("scripts/deploy_exp045.py", "scripts/january_kaggle.py")
+JANUARY_PATCH = """# Pinned updates of the package's runtime (adds st3_fullgrid_predictions.csv; the submission path is unchanged).
+PACKAGE_SOURCE = {source}
+UPDATES = {updates}
+
+if json.loads((package / "january_package.json").read_text())["source"] != PACKAGE_SOURCE:
+    raise ValueError("The January package comes from another source revision than this notebook expects")
+runtime = TEMP / "january_runtime"
+shutil.rmtree(runtime, ignore_errors=True)
+shutil.copytree(package / "runtime", runtime)
+for name, update in UPDATES.items():
+    if hashlib.sha256((runtime / name).read_bytes()).hexdigest() != update["replaces_sha256"]:
+        raise ValueError(f"Unexpected runtime file in the package: {{name}}")
+    content = update["text"].encode("utf-8")
+    if hashlib.sha256(content).hexdigest() != update["sha256"]:
+        raise ValueError(f"Corrupt runtime update: {{name}}")
+    (runtime / name).write_bytes(content)
+print("Runtime ready:", ", ".join(UPDATES))
+"""
+
+JANUARY_LAUNCH = """command = [sys.executable, "-u", str(runtime / "scripts/january_kaggle.py"), "--package", str(package),
            "--base", str(base_root), "--base-sha", BASE_MANIFEST_SHA256, "--started", str(STARTED),
            "--hours", str(SESSION_HOURS)]
 if TEST_CSV:
@@ -151,6 +177,8 @@ if status["state"] != "COMPLETE":
     raise RuntimeError("Not complete: do not submit anything from this session.")
 for name in ("st3_primary_submission.zip", "st3_fallback_submission.zip"):
     print(OUTPUT / name, hashlib.sha256((OUTPUT / name).read_bytes()).hexdigest())
+grid = status.get("fullgrid", {})
+print("Full grid for ST2:", grid.get("state"), grid.get("rows"), grid.get("sha256"), grid.get("reason", ""))
 """
 
 
@@ -174,9 +202,21 @@ def build(handoff):
                      cell("code", LOCATE.format(**pins_of(handoff))), cell("code", LAUNCH), cell("code", SUMMARY)])
 
 
+def updates(handoff):
+    """{file: new text, its SHA-256, and the SHA-256 of the packaged file it replaces}. LF text throughout."""
+    out = {}
+    for name in PATCHED:
+        text = (ROOT.parent / name).read_text(encoding="utf-8")
+        out[name] = {"replaces_sha256": handoff["runtime_sha256"][name], "text": text,
+                     "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+    return out
+
+
 def build_january(handoff):
+    patch = JANUARY_PATCH.format(source=json.dumps(handoff["source"]), updates=json.dumps(updates(handoff), indent=1))
     return notebook([cell("markdown", JANUARY_INTRO), cell("code", JANUARY_CONFIG), cell("code", DEFS),
-                     cell("code", JANUARY_LOCATE.format(**pins_of(handoff))), cell("code", JANUARY_LAUNCH),
+                     cell("code", JANUARY_LOCATE.format(**pins_of(handoff))), cell("code", patch),
+                     cell("code", JANUARY_LAUNCH),
                      cell("code", JANUARY_SUMMARY)])
 
 
@@ -186,6 +226,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT.parent / "notebooks")
     args = parser.parse_args()
     handoff = json.loads(args.handoff.read_text(encoding="utf-8"))
+    manifest = json.loads((args.handoff.parent / "exp045_manifest.json").read_text(encoding="utf-8"))
+    handoff["runtime_sha256"] = {n: manifest["files"][f"runtime/{n}"] for n in PATCHED}
     for name, content in (("EXP045_Kaggle.ipynb", build(handoff)),
                           ("ST3_January_Kaggle.ipynb", build_january(handoff))):
         (args.output / name).write_text(json.dumps(content, indent=1, ensure_ascii=False) + "\n", encoding="utf-8",

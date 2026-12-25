@@ -156,7 +156,8 @@ def january_dry_run(args, output, ctx, settings, interpreters, record, problems,
     child = settings | {"calls": str(folder / "calls")}
     with dry.process_boundary(folder, {}, record, child=child):
         state = deploy.january(january_args(args, package, folder / "out", folder / "work", mount, interpreters))
-    if state["state"] != "COMPLETE" or state["completed"] != ["Validate", "infer", "Submission validation", "Export"]:
+    if state["state"] != "COMPLETE" or state["completed"] != ["Validate", "infer", "Submission validation", "Export",
+                                                               "Full grid"]:
         problems.append(f"january: {state}")
     known = pd.read_csv(package / "training_population.csv", dtype=str)
     bad = pd.read_csv(official / "st3_test.csv", dtype=str)
