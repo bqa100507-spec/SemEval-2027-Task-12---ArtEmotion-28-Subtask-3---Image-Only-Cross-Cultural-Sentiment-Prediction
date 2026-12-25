@@ -1,6 +1,7 @@
 """EXP-046 heads and rule on small synthetic data."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,8 +15,13 @@ from st3.competition_ridge import fit_head, make_panel
 from st3.data import KEYS
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_exp046_notebook as builder  # noqa: E402
+import package_exp046 as packer  # noqa: E402
+
 RULE = json.loads((ROOT / "configs/competition_track1.json").read_text())["ridge"]
 CONFIG = json.loads((ROOT / "configs/exp046.json").read_text())
+RULE_ALL = json.loads((ROOT / "configs/competition_track1.json").read_text())
 LANGUAGES = ("Hausa", "Korean", "Tamil", "Urdu")
 
 
@@ -225,3 +231,76 @@ def test_optimizer_continues_when_the_reduction_test_stops_early():
     assert not receipt["continued"]
     with pytest.raises(RuntimeError, match="did not converge"):
         plan._optimize(lambda t: (float(t.sum()), np.ones(2)), np.zeros(2), RULE | {"maxiter": 2})
+
+
+# The January package.
+
+@pytest.mark.parametrize("row", plan.ROWS)
+def test_saved_bundle_predicts_like_the_pipeline(world, tmp_path, row):
+    table, reference, features = world
+    neighborhood = json.loads((ROOT / "configs/competition_neighborhood_residual.json").read_text())
+    neighborhood = neighborhood | {"minimum_bank_languages": 1}
+    all_pairs, parts = plan.RECIPES[row]
+    names = sorted(reference.painting.unique())
+    train, query = reference[reference.painting.isin(names[:18])], reference[reference.painting.isin(names[18:])]
+    heads = plan.fit_family(train, table, features, RULE_ALL, CONFIG, all_pairs, (*plan.ENCODERS, *parts))[0]
+    used = {n: features[n].loc[names[:18]] for n in features}
+    inner = plan.head_predictions(heads, train, features)
+    visual = plan.science.spaces(features, plan.K1)
+    banks = plan.k1_banks(train, inner, parts, visual, neighborhood["minimum_bank_languages"])
+    expected = plan.corrected_k1(banks, query[KEYS].reset_index(drop=True), plan.head_predictions(heads, query, features),
+                                 parts, visual, neighborhood)
+    plan.save_bundle(tmp_path / "k1", row, heads, banks, used, names[:18], neighborhood, {})
+    test = {n: features[n].loc[names[18:]] for n in features}
+    got = plan.predict_bundle(tmp_path / "k1", query, test)
+    pd.testing.assert_frame_equal(got, expected, check_exact=True)
+    shuffled = query.sample(frac=1., random_state=1)
+    back = plan.predict_bundle(tmp_path / "k1", shuffled, test).sort_values(KEYS, ignore_index=True)
+    np.testing.assert_allclose(back.K1, expected.sort_values(KEYS, ignore_index=True).K1, atol=2e-6)
+    with pytest.raises(ValueError, match="bank painting"):
+        plan.predict_bundle(tmp_path / "k1", train, {n: features[n].loc[names[:18]] for n in features})
+    (tmp_path / "k1/heads.npz").write_bytes(b"broken")
+    with pytest.raises(ValueError):
+        plan.load_bundle(tmp_path / "k1")
+
+
+def fake_parent():
+    files = {"c6/trainval/inference.pt": b"tv", "c6/trainonly/inference.pt": b"to", "k1/trainonly/heads.npz": b"r1",
+             "k1/trainval/heads.npz": b"old", "k1/trainval/gone.npz": b"old", "runtime/scripts/a.py": b"a"}
+    meta = {"source": "s45", "composition": {"case": "K1_TV+C6_TV"}, "files": {n: packer.digest(c)
+                                                                                for n, c in files.items()}}
+    return files | {packer.META: packer.as_json(meta), "export_manifest.json": b"{}"}
+
+
+def test_package_replaces_only_the_primary_k1_and_is_deterministic():
+    bundle = {"manifest.json": packer.as_json({"row": "ABC"}), "heads.npz": b"new"}
+    runtime = {"src/st3/exp046.py": b"code"}
+    first, again = (packer.package_files(fake_parent(), bundle, runtime, "s46") for _ in range(2))
+    assert packer.zip_bytes(first) == packer.zip_bytes(dict(reversed(again.items())))
+    parent = fake_parent()
+    assert all(first[n] == parent[n] for n in parent if n.startswith(("c6/", "k1/trainonly/", "runtime/")))
+    assert first["k1/trainval/heads.npz"] == b"new" and "k1/trainval/gone.npz" not in first
+    meta = json.loads(first[packer.META])
+    assert (meta["source"], meta["parent"]["source"], meta["k1_row"]) == ("s46", "s45", "ABC")
+    assert meta["files"] == {n: packer.digest(c) for n, c in first.items() if n != packer.META}
+    with pytest.raises(ValueError, match="Nested"):
+        packer.package_files(fake_parent(), bundle | {"extra.zip": b"x"}, runtime, "s46")
+    with pytest.raises(ValueError, match="own manifest"):
+        packer.package_files(parent | {"runtime/scripts/a.py": b"edited"}, bundle, runtime, "s46")
+
+
+def test_january_notebook_and_launcher_use_the_new_worker(monkeypatch):
+    content = json.loads((ROOT / "notebooks" / builder.NAME).read_text(encoding="utf-8"))
+    code = ["".join(c["source"]) for c in content["cells"] if c["cell_type"] == "code"]
+    for cell in code:
+        compile(cell, "cell", "exec")
+    text = "\n".join(code)
+    assert "exp045_january" not in text and "january_kaggle_exp046.py" in text and "UPDATES = {}" in text
+    assert "AUTHORIZE_RUN = False" in text and 'PACKAGE_SHA256 = ""' in text
+    import january_kaggle_exp046 as launcher
+    seen = []
+    monkeypatch.setattr(launcher, "_command", lambda worker, *a: seen.append(worker))
+    launcher.command(["python", "-u", "/r/scripts/deploy_exp045.py", "january", "--x"], 0)
+    assert Path(seen[0][2]).name == "deploy_exp046.py" and seen[0][3:] == ["january", "--x"]
+    with pytest.raises(ValueError, match="Unexpected"):
+        launcher.command(["python", "-u", "/r/scripts/other.py"], 0)

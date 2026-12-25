@@ -57,8 +57,7 @@ def main():
     from st3 import submission
     from st3.data import KEYS
     from st3.exp036_io import read, sha, write
-    from st3.exp037_io import artwork
-    from st3.exp038_io import Clock
+    from st3.exp038_io import Clock, artwork
 
     if runtime.resolve() not in Path(deploy.__file__).resolve().parents:
         raise ValueError("The check must run the packaged runtime")
@@ -95,8 +94,8 @@ def main():
             inputs = pd.read_csv(input_csv, dtype=str)[KEYS]
             frame = inputs.merge(c6[[*KEYS, "p_positive"]], on=KEYS, how="left").fillna({"p_positive": .5})
             self.folder.mkdir(parents=True, exist_ok=True)
-            frame.to_csv(self.folder / "c6.csv", index=False, lineterminator="\n", float_format="%.6f")
-            return {n: {"csv": self.folder / "c6.csv", "load_seconds": 0.} for n in bundles}, 0.
+            frame.to_csv(self.folder / "predictions.csv", index=False, lineterminator="\n", float_format="%.6f")
+            return {n: {"csv": self.folder / "predictions.csv", "load_seconds": 0.} for n in bundles}, 0.
 
     trial = args.work / "trainonly_package"
     shutil.copytree(package, trial)
@@ -153,6 +152,10 @@ def main():
     tv = pd.read_csv(args.c6_trainval, dtype={"painting": str, "language": str})
     final = {n: r45.plan.final(k1[n], c, pairs, config) for n, c in (("trainval", tv), ("trainonly", c6))}
     p, f = final["trainval"].p_positive.to_numpy(), final["trainonly"].p_positive.to_numpy()
+    # Reference for the Kaggle rehearsal (make_exp046_rehearsal.py check).
+    pairs[KEYS].merge(final["trainval"][[*KEYS, "p_positive"]].rename(columns={"p_positive": "p_primary"}), on=KEYS).merge(
+        final["trainonly"][[*KEYS, "p_positive"]].rename(columns={"p_positive": "p_fallback"}), on=KEYS).to_csv(
+        args.receipt.with_name("rehearsal_reference.csv"), index=False, lineterminator="\n", float_format="%.6f")
     scores = deploy.d45.science.development_scores(r45.dev_gold(ctx), {"primary": final["trainval"]},
                                                    ctx.config["test_like_excluded"])["primary"]
     record = {"in_sample_development": scores, "note": "in-sample: Development is training data here; not a score",

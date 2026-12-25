@@ -63,7 +63,7 @@ def inner(args):
     deploy = importlib.import_module(args.worker)
 
     spec = json.loads(args.spec.read_text(encoding="utf-8"))
-    options = {"original": {}, "parent": {"grid": False}}.get(args.variant, {"grid": args.variant == "grid"})
+    options = {} if args.variant in ("original", "parent") else {"grid": args.variant == "grid"}
     folder = args.output
     folder.mkdir(parents=True)
     namespace = argparse.Namespace(package=args.package or Path(spec["package"]), base=Path(spec["base"]), base_sha=spec["base_sha"],
@@ -135,7 +135,7 @@ def main():
     if new:
         from hashlib import sha256
 
-        third, third_package = "parent", output / "parent"
+        third, third_package = "parent", output / "parent_package"
         receipt = read(args.parent_b64.with_suffix(".json"))
         dry45.decode_package(args.parent_b64, receipt, third_package)
         (third_package / "export_manifest.json").unlink()
