@@ -23,7 +23,7 @@ from . import exp038 as science
 from . import exp043 as plan43
 from . import exp044 as plan44
 from .competition_challenger import component_predictions, fit_heads
-from .competition_ridge import Head, fit_head, make_panel, painting_splits
+from .competition_ridge import Head, make_panel, painting_splits
 from .competition_stack import ENCODERS
 from .data import KEYS
 
@@ -94,16 +94,22 @@ class EmotionHead:
         return out
 
 
-def _optimize(loss_grad, theta, rule):
-    started = perf_counter()
-    fitted = minimize(loss_grad, theta, jac=True, method="L-BFGS-B", options={
-        "gtol": rule["gtol"], "ftol": rule["ftol"], "maxiter": rule["maxiter"], "maxls": 40})
-    norm = float(np.linalg.norm(fitted.jac, ord=np.inf))
+def _optimize(loss_grad, theta, rule, restarts=5):
+    """The recipe's L-BFGS settings. If the relative-reduction test stops it just above the gradient limit, it restarts
+    from that point: same objective, same limits."""
+    started, iterations, evaluations, size = perf_counter(), 0, 0, len(theta)
+    for attempt in range(restarts + 1):
+        fitted = minimize(loss_grad, theta, jac=True, method="L-BFGS-B", options={
+            "gtol": rule["gtol"], "ftol": rule["ftol"], "maxiter": rule["maxiter"], "maxls": 40})
+        theta, norm = fitted.x, float(np.linalg.norm(fitted.jac, ord=np.inf))
+        iterations, evaluations = iterations + int(fitted.nit), evaluations + int(fitted.nfev)
+        if not fitted.success or not np.isfinite(fitted.fun) or norm <= rule["max_final_gradient"]:
+            break
     if not fitted.success or not np.isfinite(fitted.fun) or not norm <= rule["max_final_gradient"]:
         raise RuntimeError(f"Head did not converge: {fitted.message}, gradient infinity norm {norm:.3g}")
-    return fitted.x, {"parameters": len(theta), "iterations": int(fitted.nit), "evaluations": int(fitted.nfev),
-                      "reason": str(fitted.message), "objective": float(fitted.fun), "max_abs_gradient": norm,
-                      "seconds": perf_counter() - started}
+    return theta, {"parameters": size, "iterations": iterations, "evaluations": evaluations, "restarts": attempt,
+                   "reason": str(fitted.message), "objective": float(fitted.fun), "max_abs_gradient": norm,
+                   "seconds": perf_counter() - started}
 
 
 def reduce_rows(x):
@@ -227,7 +233,8 @@ def choose_landmarks(paintings, count, seed):
     return tuple(names[i] for i in np.sort(np.random.default_rng(seed).choice(len(names), count, replace=False)))
 
 
-def fit_kernel_head(rows, v2, rule, config, sub5=False):
+def fit_kernel_head(rows, v2, rule, config):
+    """With n >= 5 rows only, the low-count intercepts of ``fit_sub5_head`` have no cells and stay exactly zero."""
     paintings = sorted(rows.painting.unique())
     landmarks = choose_landmarks(paintings, config["landmarks"], config["seed"])
     anchors = normalized(v2.loc[list(landmarks)])
@@ -235,7 +242,7 @@ def fit_kernel_head(rows, v2, rule, config, sub5=False):
     keep = values > config["relative_eigenvalue_floor"] * values[-1]
     whiten = vectors[:, keep] / np.sqrt(values[keep])
     x = np.ascontiguousarray(cubic(normalized(v2.loc[paintings]), anchors) @ whiten)
-    head, receipt = fit_sub5_head(rows, x, rule) if sub5 else fit_head(make_panel(rows), x, rule)
+    head, receipt = fit_sub5_head(rows, x, rule)
     dual = Head(head.intercept, head.language_intercepts, whiten @ head.shared, head.deviations @ whiten.T,
                 head.languages)
     return KernelHead(dual, landmarks), receipt | {"landmarks": len(landmarks), "rank": int(keep.sum())}
@@ -256,7 +263,7 @@ def fit_family(reference, table, features, track1, config, all_pairs, names=HEAD
         heads, receipts = fit_heads(reference, features, track1)
         heads[ARM], receipts[ARM] = science.fit_arm(ARM, reference, features, None, rule)
     if KERNEL in names:
-        heads[KERNEL], receipts[KERNEL] = fit_kernel_head(rows, features[ARM], rule, config["kernel"], all_pairs)
+        heads[KERNEL], receipts[KERNEL] = fit_kernel_head(rows, features[ARM], rule, config["kernel"])
     if EMOTION8 in names:
         x = np.ascontiguousarray(features[ARM].loc[order].to_numpy(dtype=np.float64))
         heads[EMOTION8], receipts[EMOTION8] = fit_emotion_head(rows, x, rule, all_pairs)
