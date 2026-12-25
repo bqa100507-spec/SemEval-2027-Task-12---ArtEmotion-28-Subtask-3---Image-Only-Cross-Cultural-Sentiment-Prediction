@@ -1,5 +1,7 @@
 # January note for the owner (EXP-047 package)
 
+> **Not adopted (owner decision 2026-12-26). Do not use this package.** Follow the [EXP-046 note](exp046_january.md). The text below is kept as the record of the 2026-12-25 plan.
+
 **On 10 January attach `exp047_january.b64`** and run the same notebook, `notebooks/ST3_January_EXP046_Kaggle.ipynb`. This is the package the pre-registered rule selected. Its Development score is 0.0090 below EXP-046 while its P2 gain is only 0.0009 ([report](../reports/exp047_final.md)). **Owner decision 2026-12-25: keep EXP-047**, knowing both numbers. Rehearse this package; `exp046_january.b64` stays as the backup.
 
 | | EXP-047 (use this) | EXP-046 (backup) |

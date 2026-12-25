@@ -94,6 +94,8 @@ EXP-041 was the first experiment to reach a full run with no failed Kaggle run (
 
 **Decision rules (EXP-043 lesson).** A rule that tests only the argmax row can keep the reference while another row passes every check: EXP-043 tested W2 (failed only the Log Loss cap) and never evaluated W5 (passed every check). Pre-register the choice as the best row among the rows that pass every check. Measure a component's value against the bare core (core + component vs core alone), not by removing it from the current blend, where a correlated component can stand in for it.
 
+**"Safe" changes (EXP-047 lesson).** When the owner asks for "safe" changes, the rule must also require a bootstrap 95% lower bound above 0 for the gain. EXP-047 Q3 passed its rule with 5/5 folds and +0.000912, but its interval was [−0.000848, +0.002706]; it would have failed this check, and the owner did not adopt it.
+
 **January pipeline (organizer ruling 2026-12-07).** The Evaluation pipeline must accept an arbitrary pair list, including decoy pairs, in any order, give the real pairs the same predictions whatever else is listed, and give the same output for the same input. Keep a CPU test of this (`tests/test_january_pairs.py`).
 
 Review loop: the analysis side reviews each handoff. Each Kaggle failure log is answered with a numbered patch prompt that carries its own root-cause evidence, as EXP-038 patches 1–4 did.

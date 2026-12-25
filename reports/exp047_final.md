@@ -1,5 +1,7 @@
 # EXP-047 final closure: bank votes and C6 weight
 
+> **Owner decision 2026-12-26: Q3 is not adopted. The final ST3 system is EXP-046 ABC.** The pre-registered rule selected Q3 and the owner overrides it toward NO_CHANGE. Q3 gained only +0.000912 on P2 [−0.000848, +0.002706] and lost 0.0090 on Development [−0.018636, −0.000012]; the owner's precision-weighted combination of the two is about +0.0005. It is also the third neighborhood-correction change that raised P2 and lowered Development, after the EXP-038 and EXP-042 watch items. For correction changes, this disagreement is treated as a real risk. This keeps the conservative option; it does not pick a better-looking row from Development data. The results below are unchanged.
+
 **Closed: CHANGED → Q3 (2026-12-25).** The neighborhood-correction bank now uses every pair with at least one vote; the C6 weight stays at 0.20. Q3 passes the pre-registered rule against EXP-046 ABC (Q0), but the evidence is weak and mixed:
 
 - P2 filtered Contrast rises from 0.486271 to 0.487183: **+0.000912 [−0.000848, +0.002706]**, 5/5 folds. The interval contains zero.

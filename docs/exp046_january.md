@@ -1,6 +1,6 @@
 # January note for the owner (EXP-046 package)
 
-> **Superseded (2026-12-25)** by the [EXP-047 note](exp047_january.md). This package stays as the ready alternative.
+> **This is the final ST3 plan (owner decision 2026-12-26). ST3 is frozen.** The only actions left are the GPU rehearsal below, before 8 January, and the 10 January run. Do not attach the EXP-047 package.
 
 **On 10 January attach `exp046_january.b64`, not `exp045_january.b64`,** and run `notebooks/ST3_January_EXP046_Kaggle.ipynb`. The [EXP-045 runbook](exp045_evaluation.md) covers the remaining steps, stop messages and the ST2 full grid; they have not changed.
 
@@ -14,7 +14,7 @@
 
 Attach exactly one January package. The notebook looks for the new file name and checks its SHA-256.
 
-## Rehearsal, 4–8 January
+## Rehearsal, before 8 January
 
 The new heads have run on CPU only. One Kaggle run checks them with real GPU features.
 
