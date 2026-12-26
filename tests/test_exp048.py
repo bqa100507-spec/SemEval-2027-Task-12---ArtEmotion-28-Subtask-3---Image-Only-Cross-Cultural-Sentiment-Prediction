@@ -380,3 +380,22 @@ def test_notebooks_are_valid_and_pinned():
         for text in code:
             compile(text, name, "exec")
         assert code[0].startswith("AUTHORIZE_RUN = False") and 'OVERLAY_MANIFEST_SHA256 = "manifest_sha256"' in code[2]
+
+
+def test_chosen_ranks_survive_the_json_round_trip(tmp_path, monkeypatch):
+    """The leak test compares recomputed ranks with ranks.json; integer keys made that comparison always fail."""
+    import run_exp048 as cpu
+    from st3.exp036_io import read, write
+
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame([(f"p{i}", l) for i in range(12) for l in ("Hausa", "Tamil", "Hindi", "Urdu")], columns=KEYS)
+    frame = frame.assign(k=rng.integers(0, 7, len(frame)), n=6,
+                         **{f"r{r}": rng.uniform(.1, .9, len(frame)) for r in CONFIG["H3"]["ranks"]})
+    parts = CONFIG["H3"]["inner_folds"]
+    split = frame.painting.str[1:].astype(int) % parts
+    monkeypatch.setattr(cpu, "stored", lambda ctx, kind, name, s, scrambled=False: frame[split.eq(s)])
+    chosen = cpu.select_ranks(None, [1])
+    write(tmp_path / "ranks.json", chosen)
+    assert read(tmp_path / "ranks.json") == cpu.select_ranks(None, [1], True)
+    frame["r2"] = frame.r2.to_numpy()[::-1]
+    assert read(tmp_path / "ranks.json") != cpu.select_ranks(None, [1], True)

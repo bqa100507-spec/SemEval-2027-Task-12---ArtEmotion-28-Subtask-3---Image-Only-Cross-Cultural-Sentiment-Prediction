@@ -173,7 +173,8 @@ def select_ranks(ctx, names, scrambled=False):
                           ignore_index=True)
         scores = {r: plan.filtered_contrast(frame[[*KEYS, "k", "n"]], frame[f"r{r}"].to_numpy(),
                                             cfg["test_like_excluded"]) for r in cfg["H3"]["ranks"]}
-        out[str(name)] = {"rank": plan.choose_rank(scores), "inner_filtered_contrast": scores}
+        out[str(name)] = {"rank": plan.choose_rank(scores),  # string keys, as read back from ranks.json
+                          "inner_filtered_contrast": {str(r): v for r, v in scores.items()}}
     return out
 
 
