@@ -149,3 +149,15 @@ def test_a_new_dataset_may_answer_403_and_is_never_created_twice(tmp_path, monke
     k.Runs(tmp_path, cli=cli).upload()
     k.Runs(tmp_path, cli=cli).upload()
     assert len(created) == 1 and "--public" not in created[0] and not answers
+
+
+def test_a_refusal_with_an_exit_code_is_still_a_session_limit(monkeypatch):
+    answer = k.subprocess.CompletedProcess([], 1, "", "Kernel push error: Maximum batch GPU session count of 2 reached.")
+    monkeypatch.setattr(k, "executable", lambda: "kaggle")
+    monkeypatch.setattr(k.subprocess, "run", lambda *a, **b: answer)
+    with pytest.raises(k.SessionLimit):
+        k.kaggle("kernels", "push")
+    answer.stderr = "Kernel push error: something else"
+    with pytest.raises(k.CliError) as error:
+        k.kaggle("kernels", "push")
+    assert not isinstance(error.value, k.SessionLimit)

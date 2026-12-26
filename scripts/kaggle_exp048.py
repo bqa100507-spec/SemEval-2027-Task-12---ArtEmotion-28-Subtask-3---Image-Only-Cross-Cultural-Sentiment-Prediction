@@ -60,6 +60,8 @@ def kaggle(*args, timeout=600):
                          errors="replace", timeout=timeout, env=os.environ | {"PYTHONIOENCODING": "utf-8"})
     text = (run.stdout + "\n" + run.stderr).strip()
     if run.returncode:
+        if session_limit(text):
+            raise SessionLimit(text[-500:])
         raise CliError(f"kaggle {' '.join(map(str, args[:2]))}: {text[-1500:]}")
     return text
 
@@ -98,9 +100,13 @@ def run_state(text):
     return found.group(1).upper()
 
 
+def session_limit(text):
+    return re.search(r"session count|concurrent|maximum .*session", text, re.I) is not None
+
+
 def pushed_version(text):
     """The version of an accepted push. The CLI may report a refusal with exit code 0."""
-    if re.search(r"session count|concurrent|maximum .*session", text, re.I):
+    if session_limit(text):
         raise SessionLimit(text[-500:])
     version = re.search(r"version (\d+) successfully pushed", text, re.I)
     if not version or re.search(r"not valid (dataset|kernel) sources", text, re.I):
