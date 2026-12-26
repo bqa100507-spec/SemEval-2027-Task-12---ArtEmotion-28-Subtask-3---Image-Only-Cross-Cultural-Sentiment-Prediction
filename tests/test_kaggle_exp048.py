@@ -127,3 +127,25 @@ def test_an_unknown_kernel_on_kaggle_stops_the_push(tmp_path):
     with pytest.raises(SystemExit, match="Ask the owner"):
         runs(tmp_path, fake).push("H1")
     assert not fake.pushes()
+
+
+def test_a_new_dataset_may_answer_403_and_is_never_created_twice(tmp_path, monkeypatch):
+    (tmp_path / "handoff").mkdir()
+    (tmp_path / "handoff/exp048_inputs.zip").write_bytes(b"zip")
+    (tmp_path / "handoff/exp048_handoff.json").write_text(
+        json.dumps({"archive_sha256": hashlib.sha256(b"zip").hexdigest()}))
+    created, answers = [], ["403 Client Error: Forbidden", "ready", "ready"]
+
+    def cli(*args, timeout=0):
+        if args[:2] == ("datasets", "create"):
+            created.append(args)
+        if args[:2] == ("datasets", "status"):
+            if "403" in (answer := answers.pop(0)):
+                raise k.CliError(answer)
+            return answer
+        return "username: someone"
+
+    monkeypatch.setattr(k.time, "sleep", lambda _: None)
+    k.Runs(tmp_path, cli=cli).upload()
+    k.Runs(tmp_path, cli=cli).upload()
+    assert len(created) == 1 and "--public" not in created[0] and not answers

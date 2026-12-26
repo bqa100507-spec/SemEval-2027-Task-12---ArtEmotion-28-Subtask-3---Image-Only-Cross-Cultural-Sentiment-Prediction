@@ -169,9 +169,10 @@ class Runs:
         write(folder / "dataset-metadata.json", {"title": DATASET, "id": ref, "licenses": [{"name": "other"}]})
         if self.dry:
             return log(f"DRY RUN: dataset folder ready at {folder}")
-        if ref in self.mine():
-            if self.state.get("dataset", {}).get("ref") != ref:
-                raise SystemExit(f"{ref} exists but was not uploaded by this script. Ask the owner.")
+        if self.state.get("dataset", {}).get("ref") == ref:
+            log(f"{ref} was already created")
+        elif ref in self.mine():
+            raise SystemExit(f"{ref} exists but was not uploaded by this script. Ask the owner.")
         else:
             log(f"Creating the private dataset {ref}")
             answer = self.cli("datasets", "create", "-p", folder, timeout=3600)
@@ -180,7 +181,10 @@ class Runs:
             self.state["dataset"] = {"ref": ref, "zip_sha256": handoff["archive_sha256"], "created": time.time()}
             self.save()
         for _ in range(60):
-            answer = self.cli("datasets", "status", ref)
+            try:
+                answer = self.cli("datasets", "status", ref)
+            except CliError as error:  # a new dataset answers 403 for some seconds
+                answer = "not visible yet" if "403" in str(error) else str(error)
             if "ready" in answer.lower():
                 return log(f"{ref} is ready")
             if "error" in answer.lower():
