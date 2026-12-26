@@ -313,8 +313,15 @@ class Runs:
                     self.change(arm, "FAILED", "report", error=f"push: {error}", push_errors=errors)
         return all(r["state"] in FINAL for r in self.state["arms"].values())
 
-    def poll(self, minutes):
+    def events(self):
+        return {a: (r["state"] in FINAL, len(r.get("versions", []))) for a, r in self.state["arms"].items()}
+
+    def poll(self, minutes, once=False):
+        """Watch until every arm ended; with ``once``, return after the first push, resume, success or failure."""
+        before = self.events()
         while not self.step():
+            if once and self.events() != before:
+                return log("An arm changed; start poll again to go on")
             time.sleep(minutes * 60)
         log("All arms ended: " + ", ".join(f"{a} {r['state']}" for a, r in self.state["arms"].items()))
 
@@ -329,7 +336,9 @@ def main():
     for name in ("push", "resume"):
         sub.add_parser(name).add_argument("arm", choices=ARMS)
     sub.add_parser("queue").add_argument("arms", nargs="+", choices=ARMS)
-    sub.add_parser("poll").add_argument("--minutes", type=float, default=10)
+    watch = sub.add_parser("poll")
+    watch.add_argument("--minutes", type=float, default=10)
+    watch.add_argument("--until-change", action="store_true", help="Exit after the first change of an arm")
     args = p.parse_args()
     runs = Runs(args.folder, args.dry_run)
     if args.dry_run and args.command not in ("upload", "push"):
@@ -341,7 +350,7 @@ def main():
     elif args.command == "queue":
         runs.queue(args.arms)
     elif args.command == "poll":
-        runs.poll(args.minutes)
+        runs.poll(args.minutes, args.until_change)
     else:
         runs.upload()
 

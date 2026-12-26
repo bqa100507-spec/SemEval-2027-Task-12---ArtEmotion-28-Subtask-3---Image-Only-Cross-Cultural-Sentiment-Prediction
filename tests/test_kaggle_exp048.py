@@ -161,3 +161,20 @@ def test_a_refusal_with_an_exit_code_is_still_a_session_limit(monkeypatch):
     with pytest.raises(k.CliError) as error:
         k.kaggle("kernels", "push")
     assert not isinstance(error.value, k.SessionLimit)
+
+
+def test_poll_can_return_at_the_first_change(tmp_path, monkeypatch):
+    fake = Fake([{"state": "COMPLETE", "missing": []}])
+    r = runs(tmp_path, fake)
+    r.push("H1")
+    r.push("H2_204811")
+    waits = []
+
+    def sleep(_):
+        waits.append(1)
+        if len(waits) == 2:
+            fake.status["someone/exp048-h1"] = "COMPLETE"
+
+    monkeypatch.setattr(k.time, "sleep", sleep)
+    r.poll(10, once=True)
+    assert len(waits) == 2 and [x["state"] for x in r.state["arms"].values()] == ["DONE", "RUNNING"]
