@@ -210,3 +210,173 @@ def test_seeds_are_new_and_fixed():
     cfg = CONFIG["H2"]
     assert cfg["original_seed"] == json.loads((ROOT / "configs/exp037.json").read_text())["seed"]
     assert len({cfg["original_seed"], *cfg["seeds"]}) == 3
+
+
+# Kaggle worker, with the GPU children replaced by scripts/exp048_fake.py.
+
+@pytest.fixture()
+def kaggle(tmp_path, monkeypatch):
+    """A tiny base and overlay in the real layout."""
+    from PIL import Image
+
+    from st3.exp036_io import sha, write
+
+    base, overlay = tmp_path / "base", tmp_path / "overlay"
+    for folder in (base / "artwork", overlay / "exp048", overlay / "exp041/features/V2", tmp_path / "out"):
+        folder.mkdir(parents=True)
+    keys = []
+    for i in range(8):
+        Image.new("RGB", (8, 8), (i, 2 * i, 3 * i)).save(base / "artwork/tmp.jpg")
+        keys.append(sha(base / "artwork/tmp.jpg"))
+        (base / "artwork/tmp.jpg").rename(base / f"artwork/{keys[-1]}.jpg")
+    write(base / "exp037_manifest.json", {"images": {}})
+    np.savez(overlay / "exp041/features/V2/features.npz", keys=np.array(sorted(keys)), values=np.zeros((8, 4)))
+    (overlay / "exp048/trainval_targets.npz").write_bytes(b"targets")
+    gold = pd.DataFrame([(f"p{f}", l, f, 3, 6) for f in range(1, 6) for l in ("Hausa", "Tamil")],
+                        columns=[*KEYS, "fold", "k", "n"])
+    gold.to_csv(overlay / "exp048/p2_gold.csv", index=False)
+    monkeypatch.setenv("EXP048_FAKE", "1")
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import exp048_worker as worker
+
+    config = {n: json.loads((ROOT / f"configs/{n}.json").read_text(encoding="utf-8")) for n in ("exp045", "exp048")}
+    config["exp048"]["H1"] |= {"images": 8, "languages": ["Hausa", "Tamil"]}
+    config["exp048"]["H2"] |= {"full_jobs": []}
+    config["exp048"]["inputs"] |= {"v2_features_sha256": sha(overlay / "exp041/features/V2/features.npz"),
+                                   "trainval_targets_sha256": sha(overlay / "exp048/trainval_targets.npz")}
+    monkeypatch.setattr(worker, "QUEUES", (("fold1", "fold2"), ("fold3", "fold4", "fold5")))
+    monkeypatch.setattr(worker, "ESTIMATES", {"fold": 1})
+
+    def args(**changes):
+        import argparse
+        import time
+
+        values = {"base": base, "overlay": overlay, "overlay_sha": "o" * 64, "resume": [], "seed": None,
+                  "deadline": time.time() + 3600, "smoke_only": False, "smoke_steps": 1}
+        return argparse.Namespace(**values | changes)
+
+    return worker, config, args, tmp_path
+
+
+def test_h1_worker_embeds_every_language_and_resumes(kaggle):
+    from st3.exp036_io import read
+
+    worker, config, args, tmp = kaggle
+    first = worker.run_language(args(), config, tmp / "out/exp048_H1", tmp / "s1")
+    assert first["complete"] and first["result"]["done"] == ["Hausa", "Tamil", "neutral"]
+    folder = tmp / "out/exp048_H1"
+    a, b = (np.load(folder / f"{n}.npy") for n in ("Hausa", "Tamil"))
+    assert a.shape == (8, 4096) and not np.array_equal(a, b)
+    assert "Hausa" in read(folder / "Hausa.json")["instruction"]
+    (folder / "Tamil.npy").unlink()  # an interrupted language is computed again, the others are reused
+    second = worker.run_language(args(resume=[folder]), config, tmp / "again/exp048_H1", tmp / "s2")
+    assert second["complete"] and len(second["result"]["seconds"]) == 1
+    assert np.array_equal(np.load(tmp / "again/exp048_H1/Tamil.npy"), b)
+    with pytest.raises(RuntimeError, match="H1 failed"):  # another overlay's pieces are refused
+        worker.run_language(args(resume=[folder], overlay_sha="x" * 64), config, tmp / "third/exp048_H1", tmp / "s3")
+
+
+def test_language_archive_becomes_zero_sum_features(kaggle, monkeypatch):
+    from st3.exp036_io import write
+
+    worker, config, args, tmp = kaggle
+    folder = tmp / "out/exp048_H1"
+    result = worker.run_language(args(), config, folder, tmp / "s")
+    write(folder / "run.json", {"result": result})
+    worker.export(folder, tmp / "out")
+    import prepare_exp048_language as prepare
+
+    keys = json.loads((folder / "keys.json").read_text())
+    paintings = {f"painting {i}": k for i, k in enumerate(reversed(keys))}
+    out = prepare.build(tmp / "out/exp048_H1.zip", paintings, tmp / "u", config["exp048"]["H1"])
+    u = np.load(out / "u.npy", mmap_mode="r")
+    assert u.shape == (8, 2, 4096) and np.abs(np.asarray(u).sum(1)).max() < 1e-6
+    hausa, tamil = np.load(folder / "Hausa.npy"), np.load(folder / "Tamil.npy")
+    row = keys.index(paintings["painting 0"])
+    assert np.allclose(u[0, 0], (hausa[row] - tamil[row]) / 2, atol=1e-7)
+
+
+@pytest.fixture()
+def in_process(kaggle, monkeypatch):
+    """The same stand-ins without one Python start per job (the H1 test keeps the real subprocess call)."""
+    import exp048_fake as fake
+
+    def child(command, body, gpus, scratch, label):
+        scratch.mkdir(parents=True, exist_ok=True)
+        return getattr(fake, command)(body)
+
+    monkeypatch.setattr(kaggle[0], "child", child)
+    return kaggle
+
+
+def test_h2_worker_runs_resumes_and_isolates_a_failure(in_process, monkeypatch):
+    worker, config, args, tmp = in_process
+    seed = config["exp048"]["H2"]["seeds"][0]
+    monkeypatch.setenv("EXP048_FAKE_FAIL", "fold4")
+    folder = tmp / "out/exp048_H2"
+    first = worker.run_seed(args(seed=seed), config, folder, tmp / "s1")
+    assert not first["complete"] and "fold4" in first["missing"] and "requested failure" not in str(first["missing"])
+    assert len(first["errors"]) == 1
+    monkeypatch.delenv("EXP048_FAKE_FAIL")
+    second = worker.run_seed(args(seed=seed, resume=[folder]), config, tmp / "again/exp048_H2", tmp / "s2")
+    assert second["complete"] and len(second["ran"]) == len(first["missing"])
+    import run_exp048 as cpu
+
+    gold = pd.read_csv(tmp / "overlay/exp048/p2_gold.csv")
+    for fold in range(1, 6):
+        plan.check_heldout(cpu.seed_job(tmp / "again/exp048_H2", seed, f"fold{fold}"), gold, fold)
+    with pytest.raises(ValueError, match="pre-registered"):
+        worker.run_seed(args(seed=1), config, folder, tmp / "s3")
+
+
+def test_h2_jobs_that_do_not_fit_are_left_for_a_resume(in_process):
+    import time
+
+    worker, config, args, tmp = in_process
+    out = worker.run_seed(args(seed=config["exp048"]["H2"]["seeds"][0], deadline=time.time()), config, tmp / "f",
+                          tmp / "s")
+    assert not out["complete"] and not out["ran"] and not out["errors"] and len(out["missing"]) == 5
+
+
+@pytest.mark.parametrize("change", [{"fits_one_gpu": False}, {"finite": False}, {"max_loss_difference": .1},
+                                    {"seconds_per_step": 9}])
+def test_a_bad_smoke_stops_before_training(kaggle, change):
+    worker = kaggle[0]
+    good = {"fits_one_gpu": True, "finite": True, "max_loss_difference": 0., "max_weight_difference": 0.,
+            "seconds_per_step": 3.8}
+    assert not worker.smoke_problems(good) and worker.smoke_problems(good | change)
+
+
+def test_seed_patch_changes_only_the_seed():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from st3 import exp048_gpu as gpu
+
+    gpu.g43.scripts_path()
+    import run_exp037
+
+    before = run_exp037.load_configs()
+    with gpu.seeded(CONFIG["H2"]["seeds"][0]):
+        config, visual, qwen = run_exp037.load_configs()
+    assert config == before[0] | {"seed": CONFIG["H2"]["seeds"][0]} and (visual, qwen) == before[1:]
+    assert run_exp037.load_configs() == before
+
+
+def test_notebooks_are_valid_and_pinned():
+    import build_exp048_notebooks as builder
+
+    try:
+        import nbformat
+    except ImportError:  # CI has it
+        nbformat = None
+    handoff = {k: k for k in ("source", "base_manifest_sha256", "base_zip_sha256", "manifest_sha256", "archive_sha256")}
+    made = builder.notebooks(handoff)
+    assert len(made) == 3
+    for name, content in made.items():
+        if nbformat is not None:
+            nbformat.validate(nbformat.from_dict(content))
+        code = ["".join(c["source"]) for c in content["cells"] if c["cell_type"] == "code"]
+        for text in code:
+            compile(text, name, "exec")
+        assert code[0].startswith("AUTHORIZE_RUN = False") and 'OVERLAY_MANIFEST_SHA256 = "manifest_sha256"' in code[2]
