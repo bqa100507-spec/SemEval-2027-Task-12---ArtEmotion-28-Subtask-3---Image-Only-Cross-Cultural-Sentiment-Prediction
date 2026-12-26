@@ -1,0 +1,143 @@
+{
+  "experiment": "EXP-048",
+  "title": "Language-instructed V2, C6 seed ensemble and reduced-rank interaction on top of EXP-046 ABC",
+  "owner_approval": "2026-12-26",
+  "parent": "ST3 freeze commit e992397",
+  "deadlines": {
+    "kaggle_arms": "2026-12-31",
+    "close": "2027-01-05",
+    "rule": "an arm whose Kaggle runs are not finished by 31 December is dropped with its combinations; not closed by 5 January means NO_CHANGE"
+  },
+  "H1": {
+    "template": "Represent this artwork for predicting whether a native {LANGUAGE_NAME} speaker would feel a positive or a negative emotion when viewing it.",
+    "neutral_template": "Represent this artwork for predicting the emotion it evokes.",
+    "v2_instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+    "languages": [
+      "Arabic",
+      "Burmese",
+      "Chinese",
+      "Darija",
+      "Emakhuwa",
+      "English",
+      "Hausa",
+      "Hindi",
+      "Igbo",
+      "Indonesian",
+      "IsiZulu",
+      "Kinyarwanda",
+      "Korean",
+      "Kyrgyz",
+      "Malay",
+      "Setswana",
+      "Swahili",
+      "Tagalog",
+      "Tamil",
+      "Thai",
+      "Turkish",
+      "Urdu",
+      "Uzbek",
+      "Vietnamese",
+      "Yoruba"
+    ],
+    "images": 1656,
+    "width": 4096,
+    "encoder": {
+      "model": "Qwen/Qwen3-VL-Embedding-8B",
+      "revision": "2c4565515e0f265c6511776e7193b22c0968ddc7",
+      "min_pixels": 4096,
+      "max_pixels": 262144,
+      "max_length": 8192,
+      "dtype": "float16",
+      "attention": "sdpa",
+      "batch": 4,
+      "placement": "two_gpu"
+    },
+    "chunk_images": 64,
+    "order": "language first, images in the V2 order in batches of 4, so every language sees the same batches and the same image padding",
+    "shuffle_seed": 204805
+  },
+  "H2": {
+    "original_seed": 203037,
+    "seeds": [
+      204811,
+      204812
+    ],
+    "stops": {
+      "A": 4,
+      "B": 6,
+      "C": 6
+    },
+    "folds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "full_jobs": [
+      "trainval",
+      "trainonly"
+    ],
+    "report_only_c6_weight": 0.3
+  },
+  "H3": {
+    "ranks": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "inner_folds": 4,
+    "inner_seed": 204804
+  },
+  "final_weights": {
+    "K1": 0.8,
+    "C6": 0.2
+  },
+  "test_like_excluded": [
+    "English",
+    "Arabic",
+    "Chinese"
+  ],
+  "threads": 2,
+  "decision": {
+    "reference": "ABC",
+    "minimum_fold_wins": 4,
+    "maximum_log_loss_delta": 0.003,
+    "tie_tolerance": 0.001,
+    "tie_order": [
+      "H3",
+      "H2",
+      "H1",
+      "H2+H3",
+      "H1+H3",
+      "H1+H2",
+      "H1+H2+H3"
+    ],
+    "bootstrap_seed": 204803,
+    "bootstrap_draws": 20000,
+    "trim_fraction": 0.05
+  },
+  "development_stop": 0.02,
+  "frozen_before_scoring": {
+    "images": "the task says 1,741 images; the 85 Development inputs are the 85 val paintings, so there are 1,656 distinct ones",
+    "bank": "the task says the bank is built from n >= 1 pairs as in ABC, but the ABC bank uses n >= 5 pairs (n >= 1 is EXP-047 Q3, not adopted). The bank stays as in ABC: n >= 5",
+    "H1_low_count_languages": "IsiNdebele, IsiXhosa and Kazakh have only 1-4 vote pairs, are outside the 25-language grid and have no scored pair; their training pairs keep u = 0",
+    "H1_penalty": "gamma has the ridge of the shared slope; u is not rescaled",
+    "H1_control": "25 copies of one neutral embedding minus their mean are exactly zero, so the requested control is the V2 linear head by construction and cannot show where a gain comes from. It is reported as that identity",
+    "H1_extra_control": "report only: the same head with u of the languages permuted by one fixed derangement (shuffle_seed); a gain that comes from the language text should disappear",
+    "H2_development": "the train-only Development row and the wiring replay need train-only fits of both seeds, so each seed has seven jobs: five folds, train+val, train-only",
+    "H3_penalty": "the deviation ridge of the original head on the squared norm of W = A B'; at full rank the problem is the original one",
+    "H3_start": "the rank-r truncated SVD of the unrestricted sub5 V2 head fitted on the same rows",
+    "H3_rank": "inner folds are drawn from the training paintings of each outer fold; fits use n >= 1 pairs, scoring n >= 5 pairs of the standalone head; the smaller rank wins an exact tie; the inner fits of the bank use the rank of their outer fold",
+    "V2_part": "round6 of the equal-weight mean of the three EXP-046 heads and the H1 and/or H3 head",
+    "tie_scope": "ties are resolved among passing rows",
+    "nested_rule": "the 4-win minimum and the bootstrap bound also apply on four folds; no passing row counts as a zero held-out delta"
+  },
+  "inputs": {
+    "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+    "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733",
+    "trainval_targets_sha256": "03422a868b2aa1442936a4749b249c4de9afe534eeb1ffd1b5e1a5a4d660874b",
+    "v2_features_sha256": "5dddf2dfb071c7ddea640e29125756b7680753402a0a14a132791b1e2de5185a"
+  }
+}
