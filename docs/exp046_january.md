@@ -1,6 +1,6 @@
 # January note for the owner (EXP-046 package)
 
-> **This is the final ST3 plan (owner decision 2026-12-26). ST3 is frozen.** The only actions left are the GPU rehearsal below, before 8 January, and the 10 January run. Do not attach the EXP-047 package.
+> **This is the final ST3 plan (owner decision 2026-12-26). It passed its GPU rehearsal the same day.** EXP-048 is open and replaces it only if it passes its rule and closes by 5 January 2027. Otherwise the 10 January run below is the only action left. Do not attach the EXP-047 package.
 
 **On 10 January attach `exp046_january.b64`, not `exp045_january.b64`,** and run `notebooks/ST3_January_EXP046_Kaggle.ipynb`. The [EXP-045 runbook](exp045_evaluation.md) covers the remaining steps, stop messages and the ST2 full grid; they have not changed.
 
@@ -15,6 +15,8 @@
 Attach exactly one January package. The notebook looks for the new file name and checks its SHA-256.
 
 ## Rehearsal, before 8 January
+
+**Passed on 2026-12-26 (owner-reported):** primary max abs Δp 0.00286 against 0.01, fallback 0.00233 against 0.0029. `package_sha256` in the run's receipt (`6b5e1cb5…`) is the hash of `january_package.json` inside the ZIP. It is not the hash of the ZIP (`c21ccbb5…`) or of the `.b64` file (`2abbc2f2…`), so the difference is expected. This notebook has no rehearsal switch, so its receipt always says `"rehearsal": false`; the rehearsal used the same code path as 10 January.
 
 The new heads have run on CPU only. One Kaggle run checks them with real GPU features.
 
