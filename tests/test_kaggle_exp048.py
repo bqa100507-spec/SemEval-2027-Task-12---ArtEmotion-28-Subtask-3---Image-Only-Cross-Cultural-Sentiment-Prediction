@@ -163,18 +163,18 @@ def test_a_refusal_with_an_exit_code_is_still_a_session_limit(monkeypatch):
     assert not isinstance(error.value, k.SessionLimit)
 
 
-def test_poll_can_return_at_the_first_change(tmp_path, monkeypatch):
-    fake = Fake([{"state": "COMPLETE", "missing": []}])
+@pytest.mark.parametrize("result, end", [("COMPLETE", {"DONE"}), ("FAILED", {"FAILED", "RUNNING"})])
+def test_poll_returns_only_at_the_end_or_at_a_failure(tmp_path, monkeypatch, result, end):
+    fake = Fake([{"state": result, "missing": []}, {"state": "COMPLETE", "missing": []}])
     r = runs(tmp_path, fake)
-    r.push("H1")
-    r.push("H2_204811")
-    waits = []
+    r.queue(["H1", "H2_204811"])
+    waits, ids = [], ["someone/exp048-h1", "someone/exp048-h2-204811"]
 
     def sleep(_):
         waits.append(1)
-        if len(waits) == 2:
-            fake.status["someone/exp048-h1"] = "COMPLETE"
+        if len(waits) > 1:
+            fake.status[ids[len(waits) - 2]] = "COMPLETE"
 
     monkeypatch.setattr(k.time, "sleep", sleep)
-    r.poll(10, once=True)
-    assert len(waits) == 2 and [x["state"] for x in r.state["arms"].values()] == ["DONE", "RUNNING"]
+    r.poll(30)
+    assert {x["state"] for x in r.state["arms"].values()} == end and len(waits) == (3 if result == "COMPLETE" else 2)
