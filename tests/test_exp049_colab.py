@@ -168,17 +168,36 @@ def test_small_gpus_are_stopped_at_once_and_the_request_order_is_kept(tmp_path):
     first = [a[0] for a in cli.calls]
     assert "stop" in first[first.index("new"):first.index("new", first.index("new") + 1)]
     attempts = json.loads((tmp_path / "state.json").read_text())["attempts"]
-    assert [a["accepted"] for a in attempts] == [False, False, False, True] and c.time["now"] == 300
+    assert [a["accepted"] for a in attempts] == [False, False, False, True] and 3600 <= c.time["now"] <= 4200
     assert attempts[0]["received"] == [["Tesla T4", 15360]] and attempts[0]["requested"] == "G4"
 
 
-def test_waits_grow_and_the_deadline_ends_the_search(tmp_path):
-    c = controller(FakeColab([], tmp_path), tmp_path, deadline=4000)
+def test_rounds_are_an_hour_apart_and_the_deadline_ends_the_search(tmp_path):
+    c = controller(FakeColab([], tmp_path), tmp_path, deadline=12000)
     waits, sleep = [], c.sleep
     c.sleep = lambda s: (waits.append(s), sleep(s))
     with pytest.raises(colab.Stop) as stop:
         c.acquire()
-    assert stop.value.code == 3 and waits[:4] == [300, 600, 900, 900]
+    assert stop.value.code == 3 and waits[0] == 0 and len(waits) > 2 and all(3600 <= w <= 4200 for w in waits[1:])
+
+
+def test_a_type_without_entitlement_is_not_requested_again(tmp_path):
+    cli = FakeColab(["refuse", "refuse", "entitlement", "refuse", GOOD["A100"]], tmp_path)
+    controller(cli, tmp_path).acquire()
+    assert [a[4] for a in cli.calls if a[0] == "new"] == ["G4", "A100", "H100", "G4", "A100"]
+    cli = FakeColab(["refuse", "refuse", GOOD["G4"]], tmp_path)
+    controller(cli, tmp_path).acquire()
+    assert [a[4] for a in cli.calls if a[0] == "new"] == ["G4", "A100", "G4"]
+
+
+def test_a_restart_waits_out_the_hour_after_the_last_refusal(tmp_path):
+    c = controller(FakeColab([], tmp_path), tmp_path)
+    c.state["attempts"].append({"time": "2026-12-27T14:00:00+07:00", "accepted": False})
+    last = colab.datetime.datetime.fromisoformat("2026-12-27T14:00:00+07:00").timestamp()
+    c.clock = lambda: last + 600
+    assert c.pause() == 3000
+    c.clock = lambda: last + 9000
+    assert c.pause() == 0
 
 
 def test_missing_entitlement_or_units_stops_at_once(tmp_path):

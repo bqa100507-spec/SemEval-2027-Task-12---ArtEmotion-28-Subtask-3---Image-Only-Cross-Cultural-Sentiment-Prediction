@@ -2,7 +2,8 @@
 """Run the EXP-049 GPU jobs on Colab with Google's ``colab`` CLI (run this in WSL; standard library only).
 
 Every session, resumed ones included, must pass the hardware gate of ``st3.exp049_gate`` before anything is uploaded;
-a refused one is stopped at once and requested again after 5 to 15 minutes. One session is held at a time. A finished
+a refused one is stopped at once and requested again about an hour later. A GPU type the account is
+not entitled to is not requested again. One session is held at a time. A finished
 job is downloaded, checked against its hashes and never run again. The session is always stopped at the end.
 
 Exit: 0 all jobs done; 2 a job failed; 3 no big GPU before the deadline; 4 not entitled or no compute units;
@@ -13,6 +14,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import random
 import re
 import shutil
 import subprocess
@@ -29,7 +31,7 @@ import exp049_gate as gate  # noqa: E402
 SESSION = "exp049"
 REMOTE = "/content/exp049"
 REQUESTS = (("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"))
-WAITS = (300, 600, 900)
+WAIT, JITTER = 3600, 600  # owner request 2026-12-27: at most one round an hour, to spare the account
 PART = 12 * 1024 * 1024
 MARK = "@@EXP049@@"
 
@@ -186,17 +188,26 @@ class Controller:
             return None
         return False
 
+    def pause(self):
+        """Seconds still to wait after the last refused request, also across restarts of this script."""
+        refused = [a["time"] for a in self.state["attempts"] if not a["accepted"]]
+        if not refused:
+            return 0
+        return max(0., datetime.datetime.fromisoformat(refused[-1]).timestamp() + WAIT - self.clock())
+
     def acquire(self):
         """Hold one accepted session; a session left from an earlier run is checked again first."""
         if self.cli.alive() and self.listed() and self.check("resumed session"):
             return
         turn = 0
+        self.sleep(self.pause())
         while True:
             balance = self.usage("before request")
             if balance and balance["balance"] < 1:
                 raise Stop(4, "the compute-unit balance is empty")
+            refused = {a["requested"] for a in self.state["attempts"] if a.get("reason") == "not entitled"}
             answers = []
-            for flags in REQUESTS:
+            for flags in (f for f in REQUESTS if " ".join(f[1:]) not in refused):
                 if self.clock() > self.deadline:
                     raise Stop(3, "no big GPU before the deadline of this arm")
                 try:
@@ -210,11 +221,11 @@ class Controller:
                     self.usage("session accepted")
                     return
             if all(a is None for a in answers):
-                raise Stop(4, "the account is not entitled to any of the three GPUs")
-            wait = WAITS[min(turn, len(WAITS) - 1)]
+                raise Stop(4, "the account is not entitled to any GPU on the list")
+            wait = WAIT + random.uniform(0, JITTER)
             turn += 1
-            if turn in (1, 4) or turn % 12 == 0:
-                self.tell(f"no big GPU yet (round {turn}); next try in {wait // 60} min")
+            if turn == 1 or turn % 6 == 0:
+                self.tell(f"no big GPU yet (round {turn}); next try in {wait / 60:.0f} min")
             self.sleep(wait)
 
     # Files.
