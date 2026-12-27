@@ -1,6 +1,6 @@
 # EXP-048 Kaggle handoff: language-instructed V2 embeddings and two C6 seeds
 
-Status: **prepared, not run.** Owner approval 2026-12-26 for the experiment; the owner starts every Kaggle run. EXP-046 ABC stays the January system unless EXP-048 passes its rule and closes by **5 January 2027**. Runs that miss **31 December** drop their arm.
+Status: **closed NO_CHANGE (2026-12-27).** All three runs ended COMPLETE and no row passed the rule ([report](../reports/exp048_final.md)). The rest of this page is the handoff as prepared on 2026-12-26; the runs were started with `scripts/kaggle_exp048.py`.
 
 | Notebook | What it does | Expected time on T4 ×2 | Download |
 | --- | --- | --- | --- |

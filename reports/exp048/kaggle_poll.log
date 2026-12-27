@@ -1,0 +1,28 @@
+[26 Dec 15:12:03] H1: QUEUED after 0.0 h. Next: wait
+[26 Dec 15:12:07] H2_204811: version 1 pushed to bqa100507/exp048-h2-204811. Next: poll
+[26 Dec 15:12:09] H2_204812: CliError: kaggle kernels push: Kernel push error: Maximum batch GPU session count of 2 reached.
+[26 Dec 15:12:09] H2_204812: FAILED after 0.0 h. Next: report
+[26 Dec 15:13:53] H2_204811: QUEUED after 0.0 h. Next: wait
+[26 Dec 15:13:56] H2_204812: waiting for a free GPU session
+[26 Dec 15:18:42] H2_204812: waiting for a free GPU session
+[26 Dec 15:48:47] H2_204812: waiting for a free GPU session
+[26 Dec 16:18:51] H2_204812: waiting for a free GPU session
+[26 Dec 16:48:55] H2_204812: waiting for a free GPU session
+[26 Dec 17:18:56] H1: RUNNING after 2.1 h. Next: wait
+[26 Dec 17:18:56] H2_204811: RUNNING after 2.1 h. Next: wait
+[26 Dec 17:18:59] H2_204812: waiting for a free GPU session
+[26 Dec 17:49:04] H2_204812: waiting for a free GPU session
+[26 Dec 18:19:09] H2_204812: waiting for a free GPU session
+[26 Dec 18:49:14] H2_204812: waiting for a free GPU session
+[26 Dec 19:19:22] H2_204812: waiting for a free GPU session
+[26 Dec 19:49:27] H2_204812: waiting for a free GPU session
+[26 Dec 20:19:33] H2_204812: waiting for a free GPU session
+[26 Dec 20:49:39] H2_204812: waiting for a free GPU session
+[26 Dec 21:21:12] H1: DONE after 6.2 h. Next: score when all arms are done
+[26 Dec 21:21:17] H2_204812: version 1 pushed to bqa100507/exp048-h2-204812. Next: poll
+[26 Dec 21:51:21] H2_204812: QUEUED after 0.5 h. Next: wait
+[27 Dec 00:51:42] H2_204812: RUNNING after 3.5 h. Next: wait
+[27 Dec 01:52:01] H2_204811: DONE after 10.7 h. Next: score when all arms are done
+[27 Dec 03:22:07] H2_204812: CliError: kaggle kernels status: Cannot access kernel 'bqa100507/exp048-h2-204812' (Permission 'kernels.get' was denied). Either no notebook has this slug or your account may not see it. Check the slug against the notebook URL (kaggle.com/code/OWNER/KERNEL-SLUG); for a benchmark task, the benchmark_task_slug from get_benchmark_leaderboard can differ from it, so use the URL. A private notebook must be owned by or shared with 'bqa100507'.
+[27 Dec 08:52:38] H2_204812: DONE after 11.5 h. Next: score when all arms are done
+[27 Dec 08:52:38] All arms ended: H1 DONE, H2_204811 DONE, H2_204812 DONE

@@ -1,6 +1,6 @@
 # January note for the owner (EXP-046 package)
 
-> **This is the final ST3 plan (owner decision 2026-12-26). It passed its GPU rehearsal the same day.** EXP-048 is open and replaces it only if it passes its rule and closes by 5 January 2027. Otherwise the 10 January run below is the only action left. Do not attach the EXP-047 package.
+> **This is the final ST3 plan (owner decision 2026-12-26). It passed its GPU rehearsal the same day.** EXP-048 closed NO_CHANGE on 2026-12-27, so the 10 January run below is the only action left. Do not attach the EXP-047 package.
 
 **On 10 January attach `exp046_january.b64`, not `exp045_january.b64`,** and run `notebooks/ST3_January_EXP046_Kaggle.ipynb`. The [EXP-045 runbook](exp045_evaluation.md) covers the remaining steps, stop messages and the ST2 full grid; they have not changed.
 
