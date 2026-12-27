@@ -32,11 +32,11 @@ import exp049_gate as gate  # noqa: E402
 SESSION = "exp049"
 REMOTE = "/content/exp049"
 REQUESTS = (("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"))
-# Owner request 2026-12-27: more rounds in the quiet hours, only a few in the busy ones, to spare the account.
+# Owner request 2026-12-28: ask more often than on 2026-12-27 (45-55 min quiet, 4-4.5 h busy), still less in the busy hours.
 # Google publishes no schedule. The quiet hours here are the US evening and night (03:00-12:00 UTC).
 ZONE = datetime.timezone(datetime.timedelta(hours=7))
 QUIET = (10, 19)  # local hours
-QUIET_WAIT, BUSY_WAIT = (45 * 60, 55 * 60), (4 * 3600, 4.5 * 3600)
+QUIET_WAIT, BUSY_WAIT = (20 * 60, 25 * 60), (60 * 60, 75 * 60)
 PART = 12 * 1024 * 1024
 MARK = "@@EXP049@@"
 
@@ -65,7 +65,7 @@ def sha(path):
 
 
 def next_round(last, spread=random.uniform):
-    """The time of the round after one at ``last``: 45-55 min later in the quiet hours, 4-4.5 h later in the busy ones,
+    """The time of the round after one at ``last``: 20-25 min later in the quiet hours, 60-75 min later in the busy ones,
     but not later than the first 15 minutes of the next quiet window."""
     local = datetime.datetime.fromtimestamp(last, ZONE)
     if QUIET[0] <= local.hour < QUIET[1]:
