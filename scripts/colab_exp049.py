@@ -2,7 +2,7 @@
 """Run the EXP-049 GPU jobs on Colab with Google's ``colab`` CLI (run this in WSL; standard library only).
 
 Every session, resumed ones included, must pass the hardware gate of ``st3.exp049_gate`` before anything is uploaded;
-a refused one is stopped at once and requested again about an hour later. A GPU type the account is
+a refused one is stopped at once and requested again later (``next_round``). A GPU type the account is
 not entitled to is not requested again. One session is held at a time. A finished
 job is downloaded, checked against its hashes and never run again. The session is always stopped at the end.
 
@@ -14,6 +14,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -31,7 +32,11 @@ import exp049_gate as gate  # noqa: E402
 SESSION = "exp049"
 REMOTE = "/content/exp049"
 REQUESTS = (("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"))
-WAIT, JITTER = 3600, 600  # owner request 2026-12-27: at most one round an hour, to spare the account
+# Owner request 2026-12-27: more rounds in the quiet hours, only a few in the busy ones, to spare the account.
+# Google publishes no schedule. The quiet hours here are the US evening and night (03:00-12:00 UTC).
+ZONE = datetime.timezone(datetime.timedelta(hours=7))
+QUIET = (10, 19)  # local hours
+QUIET_WAIT, BUSY_WAIT = (45 * 60, 55 * 60), (4 * 3600, 4.5 * 3600)
 PART = 12 * 1024 * 1024
 MARK = "@@EXP049@@"
 
@@ -59,6 +64,18 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def next_round(last, spread=random.uniform):
+    """The time of the round after one at ``last``: 45-55 min later in the quiet hours, 4-4.5 h later in the busy ones,
+    but not later than the first 15 minutes of the next quiet window."""
+    local = datetime.datetime.fromtimestamp(last, ZONE)
+    if QUIET[0] <= local.hour < QUIET[1]:
+        return last + spread(*QUIET_WAIT)
+    start = local.replace(hour=QUIET[0], minute=0, second=0, microsecond=0)
+    if local.hour >= QUIET[0]:
+        start += datetime.timedelta(days=1)
+    return max(last + QUIET_WAIT[0], min(last + spread(*BUSY_WAIT), start.timestamp() + spread(0, 900)))
+
+
 class Colab:
     """The few CLI calls this script needs. Session records live in their own file, apart from other projects."""
 
@@ -67,7 +84,9 @@ class Colab:
 
     def call(self, *args, text=None, timeout=300):
         try:
-            done = subprocess.run([*self.base, *args], input=text, capture_output=True, text=True, timeout=timeout,
+            # Without this the CLI repeats one refused request three more times by itself.
+            env = os.environ | {"COLAB_CLI_ASSIGN_RETRIES": "0"}
+            done = subprocess.run([*self.base, *args], env=env, input=text, capture_output=True, text=True, timeout=timeout,
                                   encoding="utf-8", errors="replace", **({} if text is not None else {
                                       "stdin": subprocess.DEVNULL}))
             code, out = done.returncode, done.stdout + done.stderr
@@ -193,7 +212,7 @@ class Controller:
         refused = [a["time"] for a in self.state["attempts"] if not a["accepted"]]
         if not refused:
             return 0
-        return max(0., datetime.datetime.fromisoformat(refused[-1]).timestamp() + WAIT - self.clock())
+        return max(0., next_round(datetime.datetime.fromisoformat(refused[-1]).timestamp()) - self.clock())
 
     def acquire(self):
         """Hold one accepted session; a session left from an earlier run is checked again first."""
@@ -222,7 +241,7 @@ class Controller:
                     return
             if all(a is None for a in answers):
                 raise Stop(4, "the account is not entitled to any GPU on the list")
-            wait = WAIT + random.uniform(0, JITTER)
+            wait = next_round(self.clock()) - self.clock()
             turn += 1
             if turn == 1 or turn % 6 == 0:
                 self.tell(f"no big GPU yet (round {turn}); next try in {wait / 60:.0f} min")

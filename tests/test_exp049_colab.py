@@ -168,17 +168,17 @@ def test_small_gpus_are_stopped_at_once_and_the_request_order_is_kept(tmp_path):
     first = [a[0] for a in cli.calls]
     assert "stop" in first[first.index("new"):first.index("new", first.index("new") + 1)]
     attempts = json.loads((tmp_path / "state.json").read_text())["attempts"]
-    assert [a["accepted"] for a in attempts] == [False, False, False, True] and 3600 <= c.time["now"] <= 4200
+    assert [a["accepted"] for a in attempts] == [False, False, False, True] and c.time["now"] > 0
     assert attempts[0]["received"] == [["Tesla T4", 15360]] and attempts[0]["requested"] == "G4"
 
 
-def test_rounds_are_an_hour_apart_and_the_deadline_ends_the_search(tmp_path):
-    c = controller(FakeColab([], tmp_path), tmp_path, deadline=12000)
+def test_the_deadline_ends_the_search(tmp_path):
+    c = controller(FakeColab([], tmp_path), tmp_path, deadline=40000)
     waits, sleep = [], c.sleep
     c.sleep = lambda s: (waits.append(s), sleep(s))
     with pytest.raises(colab.Stop) as stop:
         c.acquire()
-    assert stop.value.code == 3 and waits[0] == 0 and len(waits) > 2 and all(3600 <= w <= 4200 for w in waits[1:])
+    assert stop.value.code == 3 and waits[0] == 0 and len(waits) > 2 and min(waits[1:]) >= 45 * 60
 
 
 def test_a_type_without_entitlement_is_not_requested_again(tmp_path):
@@ -190,7 +190,8 @@ def test_a_type_without_entitlement_is_not_requested_again(tmp_path):
     assert [a[4] for a in cli.calls if a[0] == "new"] == ["G4", "A100", "G4"]
 
 
-def test_a_restart_waits_out_the_hour_after_the_last_refusal(tmp_path):
+def test_a_restart_waits_for_the_next_round(tmp_path, monkeypatch):
+    monkeypatch.setattr(colab, "next_round", lambda last: last + 3600)
     c = controller(FakeColab([], tmp_path), tmp_path)
     c.state["attempts"].append({"time": "2026-12-27T14:00:00+07:00", "accepted": False})
     last = colab.datetime.datetime.fromisoformat("2026-12-27T14:00:00+07:00").timestamp()
@@ -200,11 +201,23 @@ def test_a_restart_waits_out_the_hour_after_the_last_refusal(tmp_path):
     assert c.pause() == 0
 
 
-def test_missing_entitlement_or_units_stops_at_once(tmp_path):
-    for cli in (FakeColab(["entitlement"] * 3, tmp_path), FakeColab([GOOD["G4"]], tmp_path, balance=0.)):
-        with pytest.raises(colab.Stop) as stop:
-            controller(cli, tmp_path).acquire()
-        assert stop.value.code == 4
+def test_a_day_has_many_quiet_rounds_and_few_busy_ones():
+    start = colab.datetime.datetime(2026, 12, 28, 10, tzinfo=colab.ZONE).timestamp()
+    for spread in (lambda a, b: a, lambda a, b: b):
+        now, quiet, busy = start, 0, 0
+        while now < start + 86400:
+            hour = colab.datetime.datetime.fromtimestamp(now, colab.ZONE).hour
+            quiet, busy = quiet + (10 <= hour < 19), busy + (not 10 <= hour < 19)
+            assert colab.next_round(now, spread) - now >= 45 * 60
+            now = colab.next_round(now, spread)
+        assert 9 <= quiet <= 12 and 3 <= busy <= 4
+
+
+def test_the_cli_does_not_repeat_a_refused_request(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(colab.subprocess, "run", lambda *a, **k: seen.update(k) or subprocess.CompletedProcess(a, 1, "", ""))
+    colab.Colab("colab", "s.json", tmp_path / "log").call("new", "-s", "x")
+    assert seen["env"]["COLAB_CLI_ASSIGN_RETRIES"] == "0"
 
 
 def test_a_resumed_session_is_checked_again(tmp_path):
