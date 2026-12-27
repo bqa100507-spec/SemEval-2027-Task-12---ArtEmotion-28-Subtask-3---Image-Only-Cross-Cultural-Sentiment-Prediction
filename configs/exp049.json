@@ -1,0 +1,172 @@
+{
+ "experiment": "EXP-049",
+ "title": "About 30B models for the V part and C6, then a wide search over pairs and weights",
+ "owner_approval": "2026-12-27",
+ "parent": "EXP-048 closure 5a9a35e",
+ "deadlines": {
+  "arm_V": "2026-12-31",
+  "arm_C": "2027-01-03",
+  "close": "2027-01-09",
+  "rule": "arms stop at their date, only complete arms enter the search; not closed by 9 January means NO_CHANGE"
+ },
+ "V": {
+  "instruction": "Represent the emotion a viewer would feel looking at this artwork.",
+  "images": 1656,
+  "replay_images": 32,
+  "head_tolerance": 0.001,
+  "depths": [
+   50,
+   75,
+   100
+  ],
+  "pools": [
+   "last",
+   "image"
+  ],
+  "models": {
+   "V32": {
+    "family": "qwen",
+    "environment": "old",
+    "width": 5120,
+    "layers": 64
+   },
+   "V27": {
+    "family": "qwen",
+    "environment": "new",
+    "width": 5120,
+    "layers": 64,
+    "template_options": {
+     "enable_thinking": false
+    }
+   },
+   "VG": {
+    "family": "gemma",
+    "environment": "new",
+    "width": 5376,
+    "layers": 60,
+    "max_soft_tokens": 140,
+    "template_options": {
+     "enable_thinking": false
+    }
+   },
+   "VW": {
+    "family": "wemm",
+    "environment": "wemm",
+    "width": 4096,
+    "layers": 32,
+    "min_pixels": 65536
+   }
+  },
+  "min_pixels": 4096,
+  "max_pixels": 262144,
+  "view_folds": 4,
+  "view_seed": 204904
+ },
+ "C": {
+  "seed": 203037,
+  "shape": {
+   "qwen_width": 5120,
+   "qwen_layers": 64,
+   "qwen_tail": 14
+  },
+  "stops": {
+   "A": 4,
+   "B": 6,
+   "C": 6
+  },
+  "folds": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "smoke_steps": 6,
+  "dtype": "bfloat16"
+ },
+ "grid": {
+  "order": [
+   "V32",
+   "V27",
+   "VG",
+   "VW"
+  ],
+  "V_new": "every single, every pair mean, the mean of all",
+  "a": [
+   0,
+   0.25,
+   0.5,
+   0.75,
+   1
+  ],
+  "f": [
+   0.5,
+   0.35,
+   0.2
+  ],
+  "C_old": [
+   "C6_4B",
+   "C6_4B_3seed",
+   "C6_8B"
+  ],
+  "b": [
+   0,
+   0.25,
+   0.5,
+   0.75,
+   1
+  ],
+  "w": [
+   0,
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5
+  ],
+  "reference": {
+   "a": 0,
+   "f": 0.5,
+   "C_old": "C6_4B",
+   "b": 0,
+   "w": 0.2
+  },
+  "tie_tolerance": 0.0002
+ },
+ "decision": {
+  "reference": "ABC",
+  "maximum_log_loss_delta": 0.003,
+  "minimum_fold_wins": 4,
+  "bootstrap_seed": 204903,
+  "bootstrap_draws": 20000,
+  "trim_fraction": 0.05
+ },
+ "test_like_excluded": [
+  "English",
+  "Arabic",
+  "Chinese"
+ ],
+ "threads": 2,
+ "frozen_before_scoring": {
+  "prompt": "chat models get one user message: the picture, then the V2 instruction, with the generation prompt. Thinking is off, so the last prompt token is where the answer starts",
+  "pixels": "every chat model gets the picture after V2's own resize (4,096 to 262,144 pixels). Gemma 4 then resizes to one of five fixed token budgets; 140 (322,560 pixels at most) is the nearest one to V2's limit",
+  "VW": "documented image-only message and the EXP-041 limits of the 4B model (65,536 to 262,144 pixels)",
+  "depth_100": "the output after the final norm, as in V2; 50% and 75% are raw layer outputs",
+  "batch": "batch 1 for every model, so nothing is padded; the replay reads 32 images again in reverse order",
+  "view_choice": "filtered Contrast of the linear n>=1 sub5 head in a 4-fold painting-grouped CV inside the population's training paintings; fits use n>=1 pairs, scoring n>=5 pairs; the first view in the listed order wins an exact tie. The kernel and emotion heads, and the inner fits for the correction bank, use the view of their outer fold (as the H3 rank in EXP-048)",
+  "V_part": "round6 of the equal mean of the linear, kernel and emotion heads; V_new of several models is round6 of the mean of their V parts; mixtures with V_ABC, FixedRidge, C and the final row are each rounded to six decimals",
+  "correction": "the neighbour space stays the ABC one (Fixed Ridge and V2 features); the bank uses n>=5 pairs and the row's own mix, as in ABC",
+  "duplicates": "a=0 is one row for every V_new, b=1 one row for every C_old, w=0 one row for every C part",
+  "candidate": "best filtered Contrast among rows with full Contrast delta >= 0 and Log Loss delta <= +0.003 bits in both scopes. Rows within 0.0002 of it are tied: fewest new models (V32, V27, VG, VW, C32) first, then the higher filtered Contrast, then grid order. ABC is a row of the grid",
+  "nested": "the same choice on four folds, scored on the fifth; the five held-out parts are joined, and the delta to ABC gets 20,000 painting bootstrap draws",
+  "C32": "EXP-037 recipe, seed 203037; hidden width 5120, LoRA on the last 14 of 64 layers, bf16 instead of FP16 for the 4-bit compute dtype and autocast; torch 2.7.1 with CUDA 12.8 because CUDA 12.6 wheels do not support the RTX PRO 6000"
+ },
+ "inputs": {
+  "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+  "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733",
+  "trainval_targets_sha256": "03422a868b2aa1442936a4749b249c4de9afe534eeb1ffd1b5e1a5a4d660874b",
+  "v2_features_sha256": "5dddf2dfb071c7ddea640e29125756b7680753402a0a14a132791b1e2de5185a",
+  "exp048_run_sha256": "fa2256163c05069dad360893c563bfec278b61ebc0e8d89dbb9684ca953cb039",
+  "c6_8b_oof_sha256": "85148c11259432dfad344141e83e99f8710adb838e6534a0fd322375d87323db"
+ }
+}

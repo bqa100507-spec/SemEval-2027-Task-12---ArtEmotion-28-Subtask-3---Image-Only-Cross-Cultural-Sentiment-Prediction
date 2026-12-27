@@ -1,0 +1,289 @@
+"""EXP-049 GPU gate, Colab controller and worker with fakes (no network, no GPU)."""
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import colab_exp049 as colab  # noqa: E402
+import exp049_worker as worker  # noqa: E402
+
+gate = colab.gate
+HEAD = "name, memory.total [MiB]\n"
+GOOD = {"G4": "NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887 MiB", "A100": "NVIDIA A100-SXM4-80GB, 81920 MiB",
+        "H100": "NVIDIA H100 80GB HBM3, 81559 MiB"}
+BAD = {"T4": "Tesla T4, 15360 MiB", "L4": "NVIDIA L4, 23034 MiB", "A100-40": "NVIDIA A100-SXM4-40GB, 40960 MiB",
+       "V100": "Tesla V100-SXM2-16GB, 16384 MiB", "other": "NVIDIA B200, 183359 MiB"}
+
+
+@pytest.mark.parametrize("line", GOOD.values(), ids=GOOD)
+def test_gate_accepts_the_three_big_gpus(line):
+    assert gate.gate(HEAD + line + "\n")["accepted"]
+
+
+@pytest.mark.parametrize("text", [*(HEAD + v for v in BAD.values()), "", HEAD, "NVIDIA-SMI has failed",
+                                  HEAD + GOOD["A100"] + "\n" + GOOD["A100"], HEAD + "NVIDIA A100-SXM4-80GB, [N/A]"])
+def test_gate_refuses_everything_else(text):
+    verdict = gate.gate(text)
+    assert not verdict["accepted"] and verdict["reason"]
+
+
+def test_probe_refuses_a_missing_or_failing_nvidia_smi():
+    def missing(*_, **__):
+        raise FileNotFoundError
+
+    assert not gate.probe(missing)["accepted"]
+    assert not gate.probe(lambda *_, **__: subprocess.CompletedProcess([], 9, HEAD + GOOD["A100"], ""))["accepted"]
+    assert gate.probe(lambda *_, **__: subprocess.CompletedProcess([], 0, HEAD + GOOD["A100"], ""))["accepted"]
+
+
+@pytest.mark.parametrize("line", [BAD["T4"], BAD["L4"], BAD["A100-40"]])
+def test_worker_stops_with_wrong_gpu_before_anything_is_downloaded(tmp_path, monkeypatch, line):
+    monkeypatch.setattr(worker.gate, "probe", lambda: gate.gate(HEAD + line))
+    monkeypatch.setattr(worker, "environment", lambda *_: pytest.fail("the environment was built"))
+    request = tmp_path / "r.json"
+    request.write_text(json.dumps({"job": "V_V32"}))
+    monkeypatch.setattr(sys, "argv", ["w", "--root", str(tmp_path), "--request", str(request)])
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert json.loads((tmp_path / "status/V_V32.json").read_text())["state"] == "WRONG_GPU"
+
+
+def test_worker_packs_a_sealed_job_in_parts_that_rebuild_it(tmp_path):
+    folder = tmp_path / "jobs/X"
+    folder.mkdir(parents=True)
+    (folder / "a.bin").write_bytes(bytes(range(256)) * 50)
+    worker.seal(folder, "X", {})
+    manifest = worker.pack(folder, tmp_path / "out", part=4096)
+    joined = b"".join((tmp_path / "out" / p["name"]).read_bytes() for p in manifest["parts"])
+    assert len(manifest["parts"]) > 2 and colab.sha_bytes(joined) == manifest["sha256"]
+
+
+# The controller against a fake account.
+
+class FakeColab:
+    """``answers``: what each ``new`` gives: an nvidia-smi line, "refuse", "entitlement" or "ghost"."""
+
+    def __init__(self, answers, tmp_path, balance=500., live=None, failures=()):
+        self.answers, self.balance, self.live, self.calls = list(answers), balance, live, []
+        self.vm, self.ghosts, self.failures, self.started = tmp_path / "vm", {"other-project"}, dict(failures), []
+
+    def call(self, *args, text=None, timeout=300):
+        self.calls.append(args)
+        if args[0] == "new":
+            answer = self.answers.pop(0) if self.answers else "refuse"
+            if answer == "refuse":
+                return 1, "Backend returned HTTP 503"
+            if answer == "entitlement":
+                return 1, "Backend rejected accelerator 'G4'. may not have quota or entitlement"
+            if answer == "ghost":
+                self.ghosts.add("ghost")
+                return 1, "timed out"
+            self.live = answer
+            return 0, "ok"
+        if args[0] == "stop":
+            if args[2] == colab.SESSION:
+                self.live = None
+            self.ghosts.discard(args[2])
+            return 0, ""
+        if args[0] == "sessions":
+            lines = [f"[unknown] {g} | CPU" for g in self.ghosts]
+            return 0, "\n".join(lines + ([f"[{colab.SESSION}] mine | GPU"] if self.live else []))
+        if args[0] == "upload":
+            return 0, ""
+        if args[0] == "download":
+            source = self.vm / args[3].removeprefix(colab.REMOTE + "/")
+            Path(args[4]).write_bytes(source.read_bytes())
+            return 0, ""
+        raise AssertionError(args)
+
+    endpoints, alive = colab.Colab.endpoints, colab.Colab.alive
+
+    def usage(self):
+        return {"time": "t", "balance": self.balance, "rate": 12.}
+
+    def remote(self, code, timeout=180):
+        if "nvidia-smi" in code:
+            return {"code": 0, "text": HEAD + self.live}
+        return True
+
+
+def controller(cli, tmp_path, deadline=1e12):
+    clock = {"now": 0.}
+
+    def sleep(seconds):
+        clock["now"] += seconds
+
+    c = colab.Controller(cli, tmp_path / "state.json", tmp_path / "gpu", deadline, sleep, lambda: clock["now"],
+                         lambda *_, **__: None)
+    (tmp_path / "gpu").mkdir(exist_ok=True)
+    c.time = clock
+    return c
+
+
+def job_on_vm(cli, job, extra=None):
+    folder = cli.vm / "jobs" / job
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(extra or {"ok": 1}))
+    worker.seal(folder, job, {})
+    return worker.pack(folder, cli.vm / "outbox" / job)
+
+
+def runnable(cli, tmp_path, monkeypatch, **options):
+    """A controller whose jobs finish at once; the list of started jobs is ``cli.started``."""
+    c = controller(cli, tmp_path, **options)
+    monkeypatch.setattr(c, "upload", lambda archive: None)
+    monkeypatch.setattr(c, "start", lambda request: cli.started.append(request["job"]) or 1)
+
+    def watch(request, pid):
+        failure = cli.failures.pop(request["job"], None)
+        if failure:
+            if isinstance(failure, colab.SessionLost):
+                cli.live = None
+            raise failure
+        extra = cli.smoke if request["job"] == "C32_smoke" else None
+        return {"timing": {}, "gate": gate.gate(HEAD + cli.live), "manifest": job_on_vm(cli, request["job"], extra)}
+
+    monkeypatch.setattr(c, "watch", watch)
+    return c
+
+
+def jobs(*names):
+    return [{"job": n, "archives": []} for n in names]
+
+
+def test_small_gpus_are_stopped_at_once_and_the_request_order_is_kept(tmp_path):
+    cli = FakeColab([BAD["T4"], "refuse", BAD["A100-40"], GOOD["A100"]], tmp_path)
+    c = controller(cli, tmp_path)
+    c.acquire()
+    new = [a[3:] for a in cli.calls if a[0] == "new"]
+    assert new == [("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"), ("--gpu", "G4")]
+    first = [a[0] for a in cli.calls]
+    assert "stop" in first[first.index("new"):first.index("new", first.index("new") + 1)]
+    attempts = json.loads((tmp_path / "state.json").read_text())["attempts"]
+    assert [a["accepted"] for a in attempts] == [False, False, False, True] and c.time["now"] == 300
+    assert attempts[0]["received"] == [["Tesla T4", 15360]] and attempts[0]["requested"] == "G4"
+
+
+def test_waits_grow_and_the_deadline_ends_the_search(tmp_path):
+    c = controller(FakeColab([], tmp_path), tmp_path, deadline=4000)
+    waits, sleep = [], c.sleep
+    c.sleep = lambda s: (waits.append(s), sleep(s))
+    with pytest.raises(colab.Stop) as stop:
+        c.acquire()
+    assert stop.value.code == 3 and waits[:4] == [300, 600, 900, 900]
+
+
+def test_missing_entitlement_or_units_stops_at_once(tmp_path):
+    for cli in (FakeColab(["entitlement"] * 3, tmp_path), FakeColab([GOOD["G4"]], tmp_path, balance=0.)):
+        with pytest.raises(colab.Stop) as stop:
+            controller(cli, tmp_path).acquire()
+        assert stop.value.code == 4
+
+
+def test_a_resumed_session_is_checked_again(tmp_path):
+    cli = FakeColab([GOOD["H100"]], tmp_path, live=BAD["L4"])
+    controller(cli, tmp_path).acquire()
+    state = json.loads((tmp_path / "state.json").read_text())["attempts"]
+    assert state[0]["requested"] == "resumed session" and not state[0]["accepted"] and state[1]["accepted"]
+
+
+def test_a_session_left_by_a_failed_request_is_stopped_and_other_projects_are_not(tmp_path):
+    cli = FakeColab(["ghost", GOOD["A100"]], tmp_path)
+    controller(cli, tmp_path).acquire()
+    assert cli.ghosts == {"other-project"}
+    assert not any("--all" in a for a in cli.calls)
+
+
+def test_finished_jobs_are_never_run_again(tmp_path, monkeypatch):
+    cli = FakeColab([GOOD["A100"]], tmp_path)
+    assert runnable(cli, tmp_path, monkeypatch).run(jobs("A", "B")) == 0
+    assert cli.started == ["A", "B"] and cli.live is None
+    again = FakeColab([GOOD["A100"]], tmp_path)
+    assert runnable(again, tmp_path, monkeypatch).run(jobs("A", "B", "C")) == 0
+    assert again.started == ["C"]
+    done = FakeColab([], tmp_path)
+    assert runnable(done, tmp_path, monkeypatch).run(jobs("A", "B", "C")) == 0
+    assert not any(a[0] == "new" for a in done.calls)
+
+
+def test_a_lost_vm_repeats_only_the_open_job_after_a_new_gate(tmp_path, monkeypatch):
+    cli = FakeColab([GOOD["A100"], BAD["T4"], GOOD["H100"]], tmp_path, failures={"B": colab.SessionLost("B")})
+    assert runnable(cli, tmp_path, monkeypatch).run(jobs("A", "B")) == 0
+    assert cli.started == ["A", "B", "B"] and cli.live is None
+
+
+def test_a_failed_job_stops_the_session(tmp_path, monkeypatch):
+    for error in (colab.Stop(2, "bad"), RuntimeError("x")):
+        cli = FakeColab([GOOD["A100"]], tmp_path, failures={"F": error})
+        assert runnable(cli, tmp_path, monkeypatch).run(jobs("F", "G")) == 2
+        assert cli.live is None and cli.started == ["F"]
+
+
+def test_a_changed_download_is_refused(tmp_path):
+    cli = FakeColab([], tmp_path)
+    c = controller(cli, tmp_path)
+    manifest = job_on_vm(cli, "A")
+    part = cli.vm / "outbox/A/part0000"
+    part.write_bytes(part.read_bytes()[:-1] + b"x")
+    with pytest.raises(RuntimeError, match="damaged"):
+        c.download("A", manifest)
+    assert not (tmp_path / "gpu/A").exists()
+
+
+SMOKE = {"fits_one_gpu": True, "finite": True, "max_loss_difference": 0, "max_weight_difference": 0,
+         "seconds_per_step": 5., "steps_per_epoch": 134}
+
+
+@pytest.mark.parametrize("change,balance,code", [({}, 500., 0), ({}, 30., 5), ({"finite": False}, 500., 2),
+                                                 ({"max_loss_difference": .1}, 500., 2)])
+def test_the_smoke_forecast_decides_whether_the_folds_start(tmp_path, monkeypatch, change, balance, code):
+    cli = FakeColab([GOOD["A100"]], tmp_path, balance=balance)
+    cli.smoke = SMOKE | change
+    assert runnable(cli, tmp_path, monkeypatch).run(jobs("C32_smoke", "C32_fold1", "C32_fold2")) == code
+    assert cli.started == (["C32_smoke"] if code else ["C32_smoke", "C32_fold1", "C32_fold2"])
+    forecast = json.loads((tmp_path / "state.json").read_text())["forecasts"][0]
+    assert forecast["folds"] == 2 and forecast["hours_per_fold"] == pytest.approx(5 * 134 * 16 / 3600 + .5)
+
+
+def test_code_sent_to_the_vm_is_valid_python():
+    seen = []
+
+    class Recorder:
+        def remote(self, code, timeout=0):
+            compile(code, "vm", "exec")
+            seen.append(code)
+            return {"status": "", "log": "", "size": 0, "running": True}
+
+    c = colab.Controller(Recorder(), "none.json", ".", 0)
+    c.start({"job": "A", "archives": ["C:/Users/someone/x.tar"], "body": {"t": "it's \"quoted\"\n"}})
+    c.look("A", 12)
+    compile(colab.PROBE, "vm", "exec")
+    assert "someone" not in seen[0]
+
+
+def test_the_probe_reports_through_its_marked_line():
+    done = subprocess.run([sys.executable, "-c", colab.PROBE], capture_output=True, text=True, timeout=60)
+    value = json.loads(done.stdout.split(colab.MARK)[1])
+    assert set(value) == {"code", "text"}
+
+
+def test_the_handoff_requests_cover_the_plan_and_never_the_gold(tmp_path):
+    spec = importlib.util.spec_from_file_location("package_exp049", ROOT / "scripts/package_exp049.py")
+    package = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(package)
+    load = lambda n: json.loads((ROOT / f"configs/{n}.json").read_text(encoding="utf-8"))  # noqa: E731
+    plan = package.requests(load("exp049"), load("exp049_pins"), load("exp045"), load("competition_semantic_vlm"), "x", 1.)
+    assert list(plan) == ["V_VW", "V_V27", "V_VG", "V_V32", "C32_smoke", *(f"C32_fold{i}" for i in range(1, 6))]
+    assert not any(f in json.dumps(plan) for f in ("scoring", "dev_gold"))
+    assert plan["V_VW"]["body"]["spec"]["min_pixels"] == 65536 and plan["V_V32"]["body"]["spec"]["min_pixels"] == 4096
+    assert plan["C32_fold1"]["body"]["runtime"]["torch"] == "2.7.1+cu128" and not plan["V_V32"]["drop_weights"]
+    with tarfile.open(tmp_path / "t.tar", "w") as tar, pytest.raises(ValueError, match="must not leave"):
+        package.add(tar, "data/base/scoring/dev_gold.csv", b"")
