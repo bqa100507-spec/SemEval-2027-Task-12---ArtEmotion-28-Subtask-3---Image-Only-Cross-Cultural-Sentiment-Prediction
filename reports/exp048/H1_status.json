@@ -1,0 +1,14 @@
+{
+  "state": "COMPLETE",
+  "arm": "H1",
+  "seed": null,
+  "missing": [],
+  "errors": [],
+  "export": {
+    "zip": "exp048_H1.zip",
+    "sha256": "c0e9476c0a8aaa5f45ac18655e851cdc3a1a6061bc6518d1a129a506b5c17d0b",
+    "bytes": 705568451,
+    "members": 54
+  },
+  "seconds": 14429.15881228447
+}

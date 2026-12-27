@@ -1,0 +1,59 @@
+{
+  "arms": {
+    "H1": {
+      "ref": "bqa100507/exp048-h1",
+      "state": "DONE",
+      "resumes": 0,
+      "versions": [
+        {
+          "version": 1,
+          "pushed": "2026-12-26T15:11:04+0700",
+          "resume": false
+        }
+      ],
+      "started": 1798272664.414954,
+      "zip": "kaggle_outputs/H1/v1/exp048_H1.zip",
+      "zip_sha256": "c0e9476c0a8aaa5f45ac18655e851cdc3a1a6061bc6518d1a129a506b5c17d0b",
+      "missing": []
+    },
+    "H2_204811": {
+      "state": "DONE",
+      "ref": "bqa100507/exp048-h2-204811",
+      "resumes": 0,
+      "versions": [
+        {
+          "version": 1,
+          "pushed": "2026-12-26T15:12:07+0700",
+          "resume": false
+        }
+      ],
+      "started": 1798272727.3682697,
+      "zip": "kaggle_outputs/H2_204811/v1/exp048_H2_seed204811.zip",
+      "zip_sha256": "391352571d0f53e9a4bf137970ad03bb3a1197e99801f041dff0da3729769a81",
+      "missing": []
+    },
+    "H2_204812": {
+      "state": "DONE",
+      "ref": "bqa100507/exp048-h2-204812",
+      "resumes": 0,
+      "versions": [
+        {
+          "version": 1,
+          "pushed": "2026-12-26T21:21:17+0700",
+          "resume": false
+        }
+      ],
+      "started": 1798294877.4909225,
+      "zip": "kaggle_outputs/H2_204812/v1/exp048_H2_seed204812.zip",
+      "zip_sha256": "c5e1aae47b2155b6b06e9980c100635227aa8fe7845345c2446723058442cf7e",
+      "missing": []
+    }
+  },
+  "base": "bqa100507/exp037-inputs",
+  "user": "bqa100507",
+  "dataset": {
+    "ref": "bqa100507/exp048-inputs",
+    "zip_sha256": "ca0e6de780f269214a5b95c786650f154c704c65d3502c8d61651a04f584bc1f",
+    "created": 1798272611.2577734
+  }
+}

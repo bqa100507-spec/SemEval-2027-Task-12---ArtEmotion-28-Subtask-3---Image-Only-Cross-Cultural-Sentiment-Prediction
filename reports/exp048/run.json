@@ -1,0 +1,84 @@
+{
+  "experiment": "EXP-048",
+  "source": "f608429",
+  "config_sha256": "cbe160269a45c3ee1478c41fa96a99c791edd9fdcdc6257a3f8eb6f7e6b99a40",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.12.10",
+  "numpy": "2.2.6",
+  "arms": [
+    "H1",
+    "H2",
+    "H3"
+  ],
+  "ranks": {
+    "1": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.4382507016952658,
+        "4": 0.45764304402207207,
+        "8": 0.4714370828008681,
+        "16": 0.47808537067682744
+      }
+    },
+    "2": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.4252886210209351,
+        "4": 0.4500617266310012,
+        "8": 0.45845916289357475,
+        "16": 0.46850758438981605
+      }
+    },
+    "3": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.43517759843223996,
+        "4": 0.4609957572611817,
+        "8": 0.4679816089547631,
+        "16": 0.47638843629718786
+      }
+    },
+    "4": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.4300739408277407,
+        "4": 0.44797221095200707,
+        "8": 0.45722465397710504,
+        "16": 0.4673497246745887
+      }
+    },
+    "5": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.43328275107837505,
+        "4": 0.4519460722407482,
+        "8": 0.463858549979766,
+        "16": 0.46825258374499595
+      }
+    },
+    "trainonly": {
+      "rank": 16,
+      "inner_filtered_contrast": {
+        "2": 0.42866763612762987,
+        "4": 0.45446438167882874,
+        "8": 0.4666610842596168,
+        "16": 0.47716605062605505
+      }
+    }
+  },
+  "leak": {
+    "heads": true,
+    "language": true
+  },
+  "development_stop": false,
+  "seconds": 1588.8924190998077,
+  "files": {
+    "development/development.json": "98887578c14be802a0112514c16d75fe41dc67d879155d719217980f8f8049d8",
+    "development/predictions.csv": "6a2ae6794eb6107f40ef644f8a2b081e5d4b664943e059368d08214538cadb07",
+    "p2/k1.csv": "d433a54e1c5aafc813673b25d310663b83d7e4e671c85cf55832937e69593315",
+    "p2/language_deltas.csv": "9c7d1a1baa39358550bc1eecc86cf3e7cd311ba3058b191622b77ff156e3cde5",
+    "p2/p2.json": "ba33d8cdf7a6838784cbc242b95eabd4c9e8e586864c784133bc7c14eac04029",
+    "p2/painting_contrast.csv": "62ddfd4f009372cf47c6f7ca5b12bdf72c6e7d34b5fc0dfc7e8b4b35e944a66d",
+    "p2/rows.csv": "5d6bc2d34861ce17bf4866ecb1d5f9b3c6815f942dcf86dfb647def7fe9b2562"
+  }
+}
