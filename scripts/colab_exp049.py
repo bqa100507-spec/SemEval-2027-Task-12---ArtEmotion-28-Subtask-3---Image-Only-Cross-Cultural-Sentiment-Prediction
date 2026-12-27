@@ -85,12 +85,13 @@ class Colab:
             raise RuntimeError(f"remote code failed ({status}): {out[-400:]}")
         return json.loads(lines[-1])
 
-    def endpoints(self):
-        """{endpoint} of every live session of the account, other projects included."""
+    def endpoints(self, accelerator=""):
+        """{endpoint} of the account's live sessions (other projects included) on this accelerator."""
         code, out = self.call("sessions")
         if code:
             raise RuntimeError("cannot list the sessions")
-        return {m.group(1) for m in re.finditer(r"^\[[^\]]*\]\s+(\S+)\s+\|", out, re.M)}
+        found = re.finditer(r"^\[[^\]]*\]\s+(\S+)\s+\|\s*Hardware:([^|]*)", out, re.M)
+        return {m.group(1) for m in found if accelerator in m.group(2)}
 
     def alive(self):
         code, out = self.call("sessions")
@@ -179,7 +180,7 @@ class Controller:
         self.state["attempts"].append({"time": now(), "requested": label, "received": None, "accepted": False,
                                        "reason": reason})
         self.save()
-        for endpoint in self.cli.endpoints() - before:  # assigned on the server although the request failed
+        for endpoint in self.cli.endpoints(flags[1]) - before:  # assigned on the server although the request failed
             self.cli.call("stop", "-s", endpoint)
         if reason == "not entitled":
             return None

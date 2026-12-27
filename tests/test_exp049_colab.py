@@ -94,8 +94,8 @@ class FakeColab:
             self.ghosts.discard(args[2])
             return 0, ""
         if args[0] == "sessions":
-            lines = [f"[unknown] {g} | CPU" for g in self.ghosts]
-            return 0, "\n".join(lines + ([f"[{colab.SESSION}] mine | GPU"] if self.live else []))
+            lines = [f"[?] {g} | Hardware: G4 | Shape: x" for g in self.ghosts]
+            return 0, "\n".join(lines + ([f"[{colab.SESSION}] mine | Hardware: G4"] if self.live else []))
         if args[0] == "upload":
             return 0, ""
         if args[0] == "download":
