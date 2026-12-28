@@ -25,6 +25,7 @@ from kaggle_exp049 import unpack  # noqa: E402
 HUB, PROJECT, ACCOUNT = "http://127.0.0.1:8765/api/modal", "semeval-st3", "canhan"
 TASKS = {"v27": (["V_V27"], "100m"), "vg": (["V_VG"], "75m"), "v32": (["V_V32"], "75m"),
          "smoke": (["C32_smoke"], "45m"), "vw": (["V_VW"], "45m")}
+TASKS |= {f"fold{k}": ([f"C32_fold{k}"], "150m") for k in range(1, 6)}  # smoke: at most 1.65 h plus the download
 BUNDLE = "modal_bundle"
 VOLUME = "m-gpux-exp049-outputs"
 CLI = Path("D:/ML/research-hub-data/tools/m-gpux/Scripts/modal.exe")
