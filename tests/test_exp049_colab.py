@@ -527,3 +527,23 @@ def test_the_model_download_waits_only_for_the_request_limit(tmp_path, monkeypat
         with pytest.raises(RuntimeError):
             gpu.snapshot({"model": "a/b"}, tmp_path / "cache")
     assert len(seen) == tries
+
+
+@pytest.mark.parametrize("call", ["smoke", "fold"])
+def test_the_c32_setup_takes_the_arguments_of_both_callers(monkeypatch, call):
+    """Modal run 2 failed because the wrapper had renamed ``qwen``; the pinned backbone must win for both callers."""
+    import contextlib
+
+    from st3 import exp043_gpu, exp044_gpu
+    from st3 import exp049_gpu as gpu
+    seen, shape = [], {"qwen_width": 5120, "qwen_layers": 64, "qwen_tail": 14}
+    monkeypatch.setattr(gpu, "bf16", contextlib.nullcontext)
+    monkeypatch.setattr(gpu, "qwen_config", lambda spec, runtime: "pinned")
+    monkeypatch.setattr(exp044_gpu, "derived_shape", lambda path: {k: shape[k] for k in ("qwen_width", "qwen_layers")})
+    monkeypatch.setattr(exp043_gpu, "c6_setup", lambda b, d, qwen=None, config_override=None: seen.append((qwen, config_override)))
+    with gpu.backbone({"shape": shape, "spec": {}, "runtime": {}, "qwen": "x"}):
+        if call == "smoke":
+            exp043_gpu.c6_setup({}, 0, qwen=None, config_override=None)
+        else:
+            exp043_gpu.c6_setup({}, 0)
+    assert seen == [("pinned", shape)]

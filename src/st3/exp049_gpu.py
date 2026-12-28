@@ -345,14 +345,14 @@ def backbone(body):
     """Every C6 setup inside uses the pinned backbone, its decoder shape and the scaled LoRA tail, in bf16."""
     from . import exp044_gpu as g44
 
-    shape, qwen = body["shape"], qwen_config(body["spec"], body["runtime"])
+    shape, pinned = body["shape"], qwen_config(body["spec"], body["runtime"])
     found = g44.derived_shape(body["qwen"])
     if found != {k: shape[k] for k in found}:
         raise ValueError(f"The snapshot's decoder {found} differs from the config {shape}")
     original = g43.c6_setup
 
-    def setup(b, device, qwen_=None, config_override=None):
-        return original(b, device, qwen=qwen, config_override=shape | (config_override or {}))
+    def setup(b, device, qwen=None, config_override=None):  # called with ``c6_setup``'s own argument names
+        return original(b, device, qwen=pinned, config_override=shape | (config_override or {}))
 
     with bf16(), g44.setup_with(setup):
         yield
