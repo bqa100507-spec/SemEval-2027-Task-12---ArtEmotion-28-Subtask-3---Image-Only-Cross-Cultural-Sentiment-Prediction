@@ -33,11 +33,8 @@ SESSION = "exp049"
 REMOTE = "/content/exp049"
 REQUESTS = (("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"))
 SMALL_REQUESTS = (("--gpu", "L4"),)  # asked for last, and only while the next job allows it (V_VW)
-# Owner request 2026-12-28: ask more often than on 2026-12-27 (45-55 min quiet, 4-4.5 h busy), still less in the busy hours.
-# Google publishes no schedule. The quiet hours here are the US evening and night (03:00-12:00 UTC).
-ZONE = datetime.timezone(datetime.timedelta(hours=7))
-QUIET = (10, 19)  # local hours
-QUIET_WAIT, BUSY_WAIT = (20 * 60, 25 * 60), (60 * 60, 75 * 60)
+# Owner decision 2026-12-28 (the schedule is tight, the risk to the account is accepted): a round about every 3 min, all day.
+WAIT = (165, 195)
 PART = 12 * 1024 * 1024
 MARK = "@@EXP049@@"
 
@@ -66,15 +63,8 @@ def sha(path):
 
 
 def next_round(last, spread=random.uniform):
-    """The time of the round after one at ``last``: 20-25 min later in the quiet hours, 60-75 min later in the busy ones,
-    but not later than the first 15 minutes of the next quiet window."""
-    local = datetime.datetime.fromtimestamp(last, ZONE)
-    if QUIET[0] <= local.hour < QUIET[1]:
-        return last + spread(*QUIET_WAIT)
-    start = local.replace(hour=QUIET[0], minute=0, second=0, microsecond=0)
-    if local.hour >= QUIET[0]:
-        start += datetime.timedelta(days=1)
-    return max(last + QUIET_WAIT[0], min(last + spread(*BUSY_WAIT), start.timestamp() + spread(0, 900)))
+    """The time of the round after one that ended at ``last``: about 3 min later."""
+    return last + spread(*WAIT)
 
 
 class Colab:
@@ -255,7 +245,7 @@ class Controller:
                 raise Stop(4, "the account is not entitled to any GPU on the list")
             wait = next_round(self.clock()) - self.clock()
             turn += 1
-            if turn == 1 or turn % 6 == 0:
+            if turn == 1 or turn % 20 == 0:
                 self.tell(f"no big GPU yet (round {turn}); next try in {wait / 60:.0f} min")
             self.sleep(wait)
 

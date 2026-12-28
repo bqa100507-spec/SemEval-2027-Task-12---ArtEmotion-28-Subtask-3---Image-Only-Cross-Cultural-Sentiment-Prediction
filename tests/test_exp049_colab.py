@@ -178,7 +178,7 @@ def test_the_deadline_ends_the_search(tmp_path):
     c.sleep = lambda s: (waits.append(s), sleep(s))
     with pytest.raises(colab.Stop) as stop:
         c.acquire()
-    assert stop.value.code == 3 and waits[0] == 0 and len(waits) > 2 and min(waits[1:]) >= 20 * 60
+    assert stop.value.code == 3 and waits[0] == 0 and len(waits) > 2 and min(waits[1:]) >= 165
 
 
 def test_a_type_without_entitlement_is_not_requested_again(tmp_path):
@@ -201,16 +201,8 @@ def test_a_restart_waits_for_the_next_round(tmp_path, monkeypatch):
     assert c.pause() == 0
 
 
-def test_a_day_has_more_quiet_rounds_than_busy_ones():
-    start = colab.datetime.datetime(2026, 12, 28, 10, tzinfo=colab.ZONE).timestamp()
-    for spread in (lambda a, b: a, lambda a, b: b):
-        now, quiet, busy = start, 0, 0
-        while now < start + 86400:
-            hour = colab.datetime.datetime.fromtimestamp(now, colab.ZONE).hour
-            quiet, busy = quiet + (10 <= hour < 19), busy + (not 10 <= hour < 19)
-            assert colab.next_round(now, spread) - now >= 20 * 60
-            now = colab.next_round(now, spread)
-        assert 21 <= quiet <= 28 and 12 <= busy <= 16
+def test_rounds_are_about_three_minutes_apart():
+    assert all(165 <= colab.next_round(1000.) - 1000 <= 195 for _ in range(100))
 
 
 def test_the_cli_does_not_repeat_a_refused_request(tmp_path, monkeypatch):
