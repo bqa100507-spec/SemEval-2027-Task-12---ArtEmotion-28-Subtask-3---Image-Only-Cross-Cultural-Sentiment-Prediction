@@ -98,7 +98,8 @@ def main():
     def report(state, **more):
         write(status, {"job": job, "state": state, "started": tick, "updated": time.time(), "timing": timing} | more)
 
-    checked = gate.probe(small=request.get("small_gpu", False), kaggle=request.get("kaggle", False))
+    allowed = {"small": request.get("small_gpu", False), "kaggle": request.get("kaggle", False)}
+    checked = gate.probe(**allowed)
     if not checked["accepted"]:
         report(gate.WRONG_GPU, gate=checked)
         print(f"{gate.WRONG_GPU}: {checked['reason']}", flush=True)
@@ -113,7 +114,8 @@ def main():
         out = args.root / "status" / f"{job}_result.json"
         out.unlink(missing_ok=True)
         body = args.root / "status" / f"{job}_body.json"
-        write(body, request["body"] | {"folder": str(folder), "out": str(out), "cache": str(args.root / "models")})
+        write(body, request["body"] | {"folder": str(folder), "out": str(out), "cache": str(args.root / "models"),
+                                       "gate": allowed})
         env = os.environ | {"PYTHONPATH": str(CODE / "src"), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
                             "HF_HOME": str(args.root / "hf"), "HF_HUB_DISABLE_PROGRESS_BARS": "1",
                             "TOKENIZERS_PARALLELISM": "false"}

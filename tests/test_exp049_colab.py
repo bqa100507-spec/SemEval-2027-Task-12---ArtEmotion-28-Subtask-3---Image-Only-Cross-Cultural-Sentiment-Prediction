@@ -389,3 +389,35 @@ def test_the_two_gpu_map_covers_every_layer_once():
     split = two_gpu_map(32)
     layers = [split[f"model.language_model.layers.{i}"] for i in range(32)]
     assert layers == [0] * 16 + [1] * 16 and split["model.visual"] == 0 and split["lm_head"] == 1
+
+
+@pytest.mark.parametrize(("flags", "gpus", "passes"), [({"kaggle": True}, T4 * 2, True), ({}, T4 * 2, False),
+                                                       ({"small_gpu": True}, L4, True), ({}, L4, False)])
+def test_the_worker_and_the_job_apply_the_same_gate(tmp_path, monkeypatch, flags, gpus, passes):
+    """Kaggle run 1 failed because the job checked the GPU again without the exception."""
+    from st3 import exp049_gpu as gpu
+    ran = []
+
+    def probe(small=False, kaggle=False):
+        text = HEAD + gpus
+        return gate.kaggle_gate(text) if kaggle else gate.gate(text, small)
+
+    def run(command, **_):
+        if "st3.exp049_gpu" in command:
+            gpu.main(command[-2:])
+        return subprocess.CompletedProcess(command, 0, "", "")
+    monkeypatch.setattr(worker.gate, "probe", probe)
+    monkeypatch.setattr(gpu, "probe", probe)
+    monkeypatch.setattr(gpu, "COMMANDS", {"features": lambda body: ran.append(body) or {"ok": 1}})
+    monkeypatch.setattr(worker, "environment", lambda root, name: Path("python"))
+    monkeypatch.setattr(worker.subprocess, "run", run)
+    (tmp_path / "r.json").write_text(json.dumps({"job": "V_VW", "command": "features", "environment": "wemm",
+                                                 "identity": {}, "body": {}} | flags))
+    monkeypatch.setattr(sys, "argv", ["worker", "--root", str(tmp_path), "--request", str(tmp_path / "r.json")])
+    if passes:
+        worker.main()
+        assert len(ran) == 1 and (tmp_path / "outbox/V_VW/manifest.json").is_file()
+    else:
+        with pytest.raises(SystemExit):
+            worker.main()
+        assert not ran

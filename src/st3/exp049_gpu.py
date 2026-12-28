@@ -379,7 +379,7 @@ def main(argv=None):
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     command, request = argv or sys.argv[1:]
     body = json.loads(Path(request).read_text(encoding="utf-8"))
-    checked = probe()
+    checked = probe(**body.get("gate", {}))  # the same exception as the worker
     if not checked["accepted"]:
         raise SystemExit(f"{WRONG_GPU}: {checked['reason']}")
     result = COMMANDS[command](body)
