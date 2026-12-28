@@ -118,7 +118,9 @@ def main():
                                        "gate": allowed})
         env = os.environ | {"PYTHONPATH": str(CODE / "src"), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
                             "HF_HOME": str(args.root / "hf"), "HF_HUB_DISABLE_PROGRESS_BARS": "1",
-                            "TOKENIZERS_PARALLELISM": "false"}
+                            "TOKENIZERS_PARALLELISM": "false",
+                            # transformers 5 otherwise downloads unpinned layer code while it loads a model
+                            "USE_HUB_KERNELS": "NO"}
         env.pop("HF_TOKEN", None)
         report("RUNNING", gate=checked)
         start = time.time()

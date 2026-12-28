@@ -23,7 +23,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 from kaggle_exp049 import unpack  # noqa: E402
 
 HUB, PROJECT, ACCOUNT = "http://127.0.0.1:8765/api/modal", "semeval-st3", "canhan"
-TASKS = {"v27": (["V_V27"], "75m"), "vg": (["V_VG"], "75m"), "v32": (["V_V32", "C32_smoke"], "2h"), "vw": (["V_VW"], "45m")}
+TASKS = {"v27": (["V_V27"], "100m"), "vg": (["V_VG"], "75m"), "v32": (["V_V32", "C32_smoke"], "2h"), "vw": (["V_VW"], "45m")}
 BUNDLE = "modal_bundle"
 VOLUME = "m-gpux-exp049-outputs"
 CLI = Path("D:/ML/research-hub-data/tools/m-gpux/Scripts/modal.exe")

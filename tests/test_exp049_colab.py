@@ -402,8 +402,9 @@ def test_the_worker_and_the_job_apply_the_same_gate(tmp_path, monkeypatch, flags
         text = HEAD + gpus
         return gate.kaggle_gate(text) if kaggle else gate.gate(text, small)
 
-    def run(command, **_):
+    def run(command, env=None, **_):
         if "st3.exp049_gpu" in command:
+            assert env["USE_HUB_KERNELS"] == "NO"  # Modal run 1 failed on these downloads
             gpu.main(command[-2:])
         return subprocess.CompletedProcess(command, 0, "", "")
     monkeypatch.setattr(worker.gate, "probe", probe)
@@ -503,3 +504,26 @@ def test_a_smoke_finished_on_modal_during_the_wait_still_decides_the_folds(tmp_p
     assert cli.started == started
     assert "C32_smoke is already here from another platform" in said
     assert any("a loss is not finite" in line for line in said) == bool(code)
+
+
+@pytest.mark.parametrize("code, tries", [(429, 3), (404, 1)])
+def test_the_model_download_waits_only_for_the_request_limit(tmp_path, monkeypatch, code, tries):
+    from st3 import exp038_gpu
+    from st3 import exp049_gpu as gpu
+    seen = []
+
+    def fetch(spec):
+        seen.append(1)
+        if len(seen) < 3:
+            error = RuntimeError("refused")
+            error.response = type("Response", (), {"status_code": code})()
+            raise error
+        return tmp_path, {"path": str(tmp_path)}
+    monkeypatch.setattr(exp038_gpu, "fetch_snapshot", fetch)
+    monkeypatch.setattr(gpu.time, "sleep", lambda s: None)
+    if code == 429:
+        assert gpu.snapshot({"model": "a/b"}, tmp_path / "cache") == tmp_path
+    else:
+        with pytest.raises(RuntimeError):
+            gpu.snapshot({"model": "a/b"}, tmp_path / "cache")
+    assert len(seen) == tries

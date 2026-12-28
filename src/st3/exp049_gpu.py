@@ -249,7 +249,15 @@ def snapshot(spec, cache):
         return Path(read(marker)["path"])
     tick = time.time()
     print(f"fetching {spec['model']}", flush=True)
-    directory, receipt = fetch_snapshot(spec)
+    for attempt in range(6):  # a shared cloud address can be over the Hub's 5-minute request limit
+        try:
+            directory, receipt = fetch_snapshot(spec)
+            break
+        except Exception as error:
+            if getattr(getattr(error, "response", None), "status_code", None) != 429 or attempt == 5:
+                raise
+            print("the Hub refused for now (429); next try in 60 s", flush=True)
+            time.sleep(60)
     marker.parent.mkdir(parents=True, exist_ok=True)
     write(marker, receipt)
     print(f"fetched and verified in {time.time() - tick:.0f}s", flush=True)
