@@ -89,8 +89,8 @@ def build(folder, source):
     log(f"built {path} ({path.stat().st_size / 1e6:.1f} MB) from {commit[:7]}")
 
 
-def unpack(folder, results):
-    """The downloaded parts, checked against the manifest and the seal, as results/V_VW."""
+def unpack(folder, results, job=JOB):
+    """The downloaded parts, checked against the manifest and the seal, as results/<job>."""
     manifest = read(folder / "manifest.json")
     data = b""
     for part in manifest["parts"]:
@@ -100,13 +100,13 @@ def unpack(folder, results):
         data += piece
     if hashlib.sha256(data).hexdigest() != manifest["sha256"]:
         raise ValueError("The result is damaged")
-    if (results / JOB).exists():
-        raise ValueError(f"{results / JOB} exists already")
+    if (results / job).exists():
+        raise ValueError(f"{results / job} exists already")
     results.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=results) as scratch, tarfile.open(fileobj=io.BytesIO(data)) as tar:
         tar.extractall(scratch, filter="data")
-        verify(Path(scratch) / JOB, JOB)
-        shutil.move(Path(scratch) / JOB, results / JOB)
+        verify(Path(scratch) / job, job)
+        shutil.move(Path(scratch) / job, results / job)
 
 
 class Run:

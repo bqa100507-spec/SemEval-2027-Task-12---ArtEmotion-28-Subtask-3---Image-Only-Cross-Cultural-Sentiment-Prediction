@@ -10,6 +10,7 @@ embedding. Arm C calls the EXP-043/045 trainers; only the backbone, the LoRA tai
 """
 
 import contextlib
+import importlib
 import importlib.metadata
 import json
 import sys
@@ -382,6 +383,8 @@ def main(argv=None):
     checked = probe(**body.get("gate", {}))  # the same exception as the worker
     if not checked["accepted"]:
         raise SystemExit(f"{WRONG_GPU}: {checked['reason']}")
+    for name in ("transformers", "accelerate", "qwen_vl_utils", *(("bitsandbytes",) if command != "features" else ())):
+        importlib.import_module(name)  # a broken environment stops here, before the weights are downloaded
     result = COMMANDS[command](body)
     Path(body["out"]).write_text(json.dumps(result, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)),
                                  encoding="utf-8")

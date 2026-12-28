@@ -408,6 +408,7 @@ def test_the_worker_and_the_job_apply_the_same_gate(tmp_path, monkeypatch, flags
         return subprocess.CompletedProcess(command, 0, "", "")
     monkeypatch.setattr(worker.gate, "probe", probe)
     monkeypatch.setattr(gpu, "probe", probe)
+    monkeypatch.setattr(gpu.importlib, "import_module", lambda name: None)
     monkeypatch.setattr(gpu, "COMMANDS", {"features": lambda body: ran.append(body) or {"ok": 1}})
     monkeypatch.setattr(worker, "environment", lambda root, name: Path("python"))
     monkeypatch.setattr(worker.subprocess, "run", run)
@@ -421,3 +422,61 @@ def test_the_worker_and_the_job_apply_the_same_gate(tmp_path, monkeypatch, flags
         with pytest.raises(SystemExit):
             worker.main()
         assert not ran
+
+
+def modal_bundle(tmp_path):
+    """A bundle whose worker only seals a small result; the gate module is the real one."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    fake = tmp_path / "fake.py"
+    fake.write_text("import json, sys\nfrom pathlib import Path\nroot, request = Path(sys.argv[2]), Path(sys.argv[4])\n"
+                    "job = json.loads(request.read_text())['job']\nout = root / 'outbox' / job\n"
+                    "out.mkdir(parents=True)\n(out / 'manifest.json').write_text('{}')\n"
+                    "sys.exit(1 if job == 'BAD' else 0)\n")
+    with tarfile.open(bundle / "code.tar", "w") as tar:
+        tar.add(fake, "code/scripts/exp049_worker.py")
+        tar.add(ROOT / "src/st3/exp049_gate.py", "code/src/st3/exp049_gate.py")
+    with tarfile.open(bundle / "data.tar", "w") as tar:
+        tar.add(fake, "data/x")
+    (bundle / "requests.json").write_text(json.dumps({j: {"job": j, "archives": []} for j in ("ONE", "BAD", "TWO")}))
+    return bundle
+
+
+def test_modal_stores_each_result_and_stops_at_a_failure(tmp_path, monkeypatch):
+    import exp049_gate
+
+    import exp049_modal as modal
+    bundle, saves = modal_bundle(tmp_path), []
+    monkeypatch.setattr(exp049_gate, "probe", lambda: exp049_gate.gate(HEAD + GOOD["A100"]))
+    with pytest.raises(SystemExit):
+        modal.main(["ONE", "BAD", "TWO"], bundle, tmp_path / "root", tmp_path / "out", lambda: saves.append(1))
+    assert [p.name for p in (tmp_path / "out").iterdir() if p.is_dir()] == ["ONE"] and len(saves) == 2
+    monkeypatch.setattr(exp049_gate, "probe", lambda: exp049_gate.gate(HEAD + L4))
+    with pytest.raises(SystemExit) as stop:
+        modal.main(["ONE"], bundle, tmp_path / "root2", tmp_path / "out2")
+    assert stop.value.code == 3 and not (tmp_path / "out2").exists()
+
+
+def test_modal_starts_no_second_task_after_a_failure(tmp_path, monkeypatch):
+    import modal_exp049 as local
+    calls = []
+
+    def hub(action, body=None, **query):
+        calls.append((action, (body or {}).get("task")))
+        return {"launch": {"id": "a" * 32, "cost_estimate": 1.}, "logs": {"lines": ["x"]},
+                "run": {"status": "failed", "results": []}}[action]
+    monkeypatch.setattr(local, "hub", hub)
+    monkeypatch.setattr(local.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sys, "argv", ["x", "run", "v27", "vg", "--folder", str(tmp_path)])
+    with pytest.raises(SystemExit) as stop:
+        local.main()
+    assert stop.value.code == 2 and [t for a, t in calls if a == "launch"] == ["v27"]
+
+
+def test_the_modal_file_uploads_the_bundle_alone():
+    import tomllib
+
+    import modal_exp049 as local
+    data = tomllib.loads(local.toml({"src", "configs", local.BUNDLE}))
+    assert data["defaults"]["exclude"] == ["configs", "src"] and data["defaults"]["retries"] == 0
+    assert data["defaults"]["gpu"] == ["A100-80GB", "RTX-PRO-6000"] and set(data["tasks"]) == set(local.TASKS)
