@@ -1,0 +1,637 @@
+{
+  "scores": {
+    "ABC_V": {
+      "full": {
+        "cultural_contrast": 0.46939121485170093,
+        "log_loss": 0.6973046591333999
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4809513422903381,
+        "log_loss": 0.7058224442899643
+      }
+    },
+    "V2": {
+      "full": {
+        "cultural_contrast": 0.4674367506904415,
+        "log_loss": 0.6989227376836693
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.47820612647654337,
+        "log_loss": 0.7078341021224708
+      }
+    },
+    "V2_kernel": {
+      "full": {
+        "cultural_contrast": 0.4467082185591621,
+        "log_loss": 0.7109884068579561
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.45941208470798395,
+        "log_loss": 0.7190817472369937
+      }
+    },
+    "V2_emotion8": {
+      "full": {
+        "cultural_contrast": 0.46863704726705785,
+        "log_loss": 0.6981868523089514
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.47899219604044874,
+        "log_loss": 0.7070917713322161
+      }
+    },
+    "V32_V": {
+      "full": {
+        "cultural_contrast": 0.46400470552607903,
+        "log_loss": 0.7164894793192764
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4747945104592563,
+        "log_loss": 0.7261835355779395
+      }
+    },
+    "V32_linear": {
+      "full": {
+        "cultural_contrast": 0.4520392057510568,
+        "log_loss": 0.7247740956932353
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4621197577258451,
+        "log_loss": 0.7350560564683388
+      }
+    },
+    "V32_kernel": {
+      "full": {
+        "cultural_contrast": 0.4635344532329682,
+        "log_loss": 0.711832489494806
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.47533621731908376,
+        "log_loss": 0.720667017280861
+      }
+    },
+    "V32_emotion8": {
+      "full": {
+        "cultural_contrast": 0.4488226530684037,
+        "log_loss": 0.7283939467736117
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.45724380333135817,
+        "log_loss": 0.7387739102211729
+      }
+    },
+    "V27_V": {
+      "full": {
+        "cultural_contrast": 0.46390729724457225,
+        "log_loss": 0.7084083858762904
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.47486067676380317,
+        "log_loss": 0.7175487563496032
+      }
+    },
+    "V27_linear": {
+      "full": {
+        "cultural_contrast": 0.4618593588527938,
+        "log_loss": 0.7104041785477655
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4733595911819914,
+        "log_loss": 0.7196797806981788
+      }
+    },
+    "V27_kernel": {
+      "full": {
+        "cultural_contrast": 0.44587027095370885,
+        "log_loss": 0.7193943559434737
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.45754791861898486,
+        "log_loss": 0.7284612009426745
+      }
+    },
+    "V27_emotion8": {
+      "full": {
+        "cultural_contrast": 0.4608987965584225,
+        "log_loss": 0.7111228131556317
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.47080211491374535,
+        "log_loss": 0.7206176770642347
+      }
+    },
+    "VG_V": {
+      "full": {
+        "cultural_contrast": 0.4082901413253166,
+        "log_loss": 0.7585943636225074
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4150859457537394,
+        "log_loss": 0.7703599138019028
+      }
+    },
+    "VG_linear": {
+      "full": {
+        "cultural_contrast": 0.3837098197258234,
+        "log_loss": 0.7770929205254715
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.3890387827754698,
+        "log_loss": 0.7899033588486953
+      }
+    },
+    "VG_kernel": {
+      "full": {
+        "cultural_contrast": 0.4355902944332329,
+        "log_loss": 0.7277563992050322
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4447372146610341,
+        "log_loss": 0.7378463115862952
+      }
+    },
+    "VG_emotion8": {
+      "full": {
+        "cultural_contrast": 0.3812763822355121,
+        "log_loss": 0.7888323454702004
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.38525839557960856,
+        "log_loss": 0.8017902190912924
+      }
+    },
+    "VW_V": {
+      "full": {
+        "cultural_contrast": 0.4568324717397022,
+        "log_loss": 0.7023444186044161
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4687462646421865,
+        "log_loss": 0.7104218498664624
+      }
+    },
+    "VW_linear": {
+      "full": {
+        "cultural_contrast": 0.4561720555677048,
+        "log_loss": 0.7036172477755129
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.46752203780147755,
+        "log_loss": 0.7119744402971304
+      }
+    },
+    "VW_kernel": {
+      "full": {
+        "cultural_contrast": 0.4301388770397203,
+        "log_loss": 0.7155582592932429
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.44305430275671415,
+        "log_loss": 0.7231481471557932
+      }
+    },
+    "VW_emotion8": {
+      "full": {
+        "cultural_contrast": 0.4583616281877966,
+        "log_loss": 0.7035104682105529
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4682003979667104,
+        "log_loss": 0.7121305401762247
+      }
+    },
+    "C6_4B": {
+      "full": {
+        "cultural_contrast": 0.44634941471409545,
+        "log_loss": 0.7039276609761715
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4573598252948739,
+        "log_loss": 0.7127257507877229
+      }
+    },
+    "C6_4B_3seed": {
+      "full": {
+        "cultural_contrast": 0.44869886759043187,
+        "log_loss": 0.6990502506020245
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.45954904338395136,
+        "log_loss": 0.7074300050322578
+      }
+    },
+    "C6_8B": {
+      "full": {
+        "cultural_contrast": 0.44397150650544154,
+        "log_loss": 0.7046412697949022
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4540277555977987,
+        "log_loss": 0.713941231318638
+      }
+    },
+    "C32": {
+      "full": {
+        "cultural_contrast": 0.44678204471655464,
+        "log_loss": 0.7064750458207862
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4568443696588868,
+        "log_loss": 0.7159359889227991
+      }
+    }
+  },
+  "filtered_diversity": {
+    "ABC_V / V32_V": {
+      "prediction_r": 0.9101303435485572,
+      "centered_prediction_r": 0.9250362413722866,
+      "residual_r": 0.9017599010044693,
+      "centered_residual_r": 0.9697078994999927,
+      "order_agreement": 0.8866813818379717
+    },
+    "V2 / V32_linear": {
+      "prediction_r": 0.9034399381919788,
+      "centered_prediction_r": 0.929360097956583,
+      "residual_r": 0.9018238885397349,
+      "centered_residual_r": 0.9744674561924641,
+      "order_agreement": 0.8936121553192418
+    },
+    "ABC_V / V27_V": {
+      "prediction_r": 0.9110544268834235,
+      "centered_prediction_r": 0.9261195985446351,
+      "residual_r": 0.901479877273176,
+      "centered_residual_r": 0.9702017518213898,
+      "order_agreement": 0.8947464501590698
+    },
+    "V2 / V27_linear": {
+      "prediction_r": 0.914479741657202,
+      "centered_prediction_r": 0.9386739414050038,
+      "residual_r": 0.9100215783577348,
+      "centered_residual_r": 0.9778188872973707,
+      "order_agreement": 0.9078016124877819
+    },
+    "ABC_V / VG_V": {
+      "prediction_r": 0.8351743835091587,
+      "centered_prediction_r": 0.8267824698904257,
+      "residual_r": 0.8312684944474804,
+      "centered_residual_r": 0.9360702626123053,
+      "order_agreement": 0.8318547761442945
+    },
+    "V2 / VG_linear": {
+      "prediction_r": 0.8007116866435491,
+      "centered_prediction_r": 0.8001295686739002,
+      "residual_r": 0.8219672942971178,
+      "centered_residual_r": 0.9381257313092634,
+      "order_agreement": 0.8262974204866101
+    },
+    "ABC_V / VW_V": {
+      "prediction_r": 0.9345952402475286,
+      "centered_prediction_r": 0.9362475163857066,
+      "residual_r": 0.9242353807059541,
+      "centered_residual_r": 0.9737707449535326,
+      "order_agreement": 0.9030383466757638
+    },
+    "V2 / VW_linear": {
+      "prediction_r": 0.9347222405677732,
+      "centered_prediction_r": 0.9484273900194182,
+      "residual_r": 0.9280809688624309,
+      "centered_residual_r": 0.9811035357943563,
+      "order_agreement": 0.9161312274235168
+    },
+    "V32_V / V27_V": {
+      "prediction_r": 0.9385924623881843,
+      "centered_prediction_r": 0.9555584302969814,
+      "residual_r": 0.9411917781122802,
+      "centered_residual_r": 0.9830555854427745,
+      "order_agreement": 0.9191575891858514
+    },
+    "V32_V / VG_V": {
+      "prediction_r": 0.8885542694363341,
+      "centered_prediction_r": 0.9064290802839765,
+      "residual_r": 0.9171112088967682,
+      "centered_residual_r": 0.9723079452671118,
+      "order_agreement": 0.8893749317301582
+    },
+    "V32_V / VW_V": {
+      "prediction_r": 0.9183715589606156,
+      "centered_prediction_r": 0.9262828483342638,
+      "residual_r": 0.9143264368623192,
+      "centered_residual_r": 0.970504395666001,
+      "order_agreement": 0.8917124407161163
+    },
+    "V27_V / VG_V": {
+      "prediction_r": 0.8609733771785057,
+      "centered_prediction_r": 0.8584733471314278,
+      "residual_r": 0.8742522762377436,
+      "centered_residual_r": 0.9504133630617263,
+      "order_agreement": 0.8513543388924263
+    },
+    "V27_V / VW_V": {
+      "prediction_r": 0.922264288190314,
+      "centered_prediction_r": 0.9311073617836721,
+      "residual_r": 0.9167452496480077,
+      "centered_residual_r": 0.9725276185661993,
+      "order_agreement": 0.8974493828261987
+    },
+    "VG_V / VW_V": {
+      "prediction_r": 0.8466318861014123,
+      "centered_prediction_r": 0.8268954998291058,
+      "residual_r": 0.8476030913962441,
+      "centered_residual_r": 0.9363248458501805,
+      "order_agreement": 0.8333811177594491
+    },
+    "C6_4B / C6_4B_3seed": {
+      "prediction_r": 0.9866135290669014,
+      "centered_prediction_r": 0.9890370682376434,
+      "residual_r": 0.9835274260387314,
+      "centered_residual_r": 0.9963690699846044,
+      "order_agreement": 0.9686792535159237
+    },
+    "C6_4B / C6_8B": {
+      "prediction_r": 0.9477907478489391,
+      "centered_prediction_r": 0.9694471699619528,
+      "residual_r": 0.936237950362857,
+      "centered_residual_r": 0.9899566205050516,
+      "order_agreement": 0.9485542525124318
+    },
+    "C6_4B / C32": {
+      "prediction_r": 0.9410058071048891,
+      "centered_prediction_r": 0.9632257361821168,
+      "residual_r": 0.9285576605655629,
+      "centered_residual_r": 0.9877711618458275,
+      "order_agreement": 0.9440996837425434
+    }
+  },
+  "views": {
+    "V32": {
+      "1": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3734542284411635,
+          "50_image": 0.45873419413736805,
+          "75_last": 0.36056835634074635,
+          "75_image": 0.4184291324247398,
+          "100_last": 0.3925536896102634,
+          "100_image": 0.44297773398116763
+        }
+      },
+      "2": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3688999830375606,
+          "50_image": 0.4528685636402701,
+          "75_last": 0.3563160135404695,
+          "75_image": 0.4135761521969834,
+          "100_last": 0.3881774470231452,
+          "100_image": 0.43962695692498616
+        }
+      },
+      "3": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.37216557784240456,
+          "50_image": 0.4528795156520399,
+          "75_last": 0.3594511280748862,
+          "75_image": 0.41449727802097436,
+          "100_last": 0.39289712183770936,
+          "100_image": 0.44234965879932103
+        }
+      },
+      "4": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.36582059258559924,
+          "50_image": 0.44402693875973837,
+          "75_last": 0.35279273768490227,
+          "75_image": 0.4063065287939441,
+          "100_last": 0.3861086128432837,
+          "100_image": 0.4303116761335148
+        }
+      },
+      "5": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.36861230665873823,
+          "50_image": 0.45012745177691255,
+          "75_last": 0.3560566637140866,
+          "75_image": 0.41182934984209085,
+          "100_last": 0.38702489796994605,
+          "100_image": 0.43719620893325184
+        }
+      },
+      "trainonly": {
+        "view": "50_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3744439396778843,
+          "50_image": 0.4607121340038536,
+          "75_last": 0.3598423724184221,
+          "75_image": 0.4224518169611309,
+          "100_last": 0.3953810365219213,
+          "100_image": 0.4484292214642027
+        }
+      }
+    },
+    "V27": {
+      "1": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.37907199753115123,
+          "50_image": 0.43781765172160725,
+          "75_last": 0.4188715277204425,
+          "75_image": 0.4365010932167835,
+          "100_last": 0.4467418826219461,
+          "100_image": 0.470627004105143
+        }
+      },
+      "2": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3730781693404295,
+          "50_image": 0.43155954499151317,
+          "75_last": 0.4094113169092503,
+          "75_image": 0.42935549628676173,
+          "100_last": 0.43671499308561623,
+          "100_image": 0.46669684642735754
+        }
+      },
+      "3": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.375898570854995,
+          "50_image": 0.4334476289201222,
+          "75_last": 0.4140291501386046,
+          "75_image": 0.43195229029867105,
+          "100_last": 0.4417571053644134,
+          "100_image": 0.46612929211245185
+        }
+      },
+      "4": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3698095714963256,
+          "50_image": 0.42415725905556595,
+          "75_last": 0.40874654317150144,
+          "75_image": 0.42178325654971105,
+          "100_last": 0.4367277548221017,
+          "100_image": 0.456895152481386
+        }
+      },
+      "5": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3725947210358484,
+          "50_image": 0.42961264822891215,
+          "75_last": 0.40797608479447883,
+          "75_image": 0.42794245872146086,
+          "100_last": 0.4366664960819207,
+          "100_image": 0.46393914555399207
+        }
+      },
+      "trainonly": {
+        "view": "100_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3804196207367897,
+          "50_image": 0.4407555030218047,
+          "75_last": 0.42147548485717756,
+          "75_image": 0.43840844154144903,
+          "100_last": 0.447165886303415,
+          "100_image": 0.47235866483328554
+        }
+      }
+    },
+    "VG": {
+      "1": {
+        "view": "75_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3519725725907942,
+          "50_image": 0.355664649215189,
+          "75_last": 0.373003797395048,
+          "75_image": 0.38940927908980927,
+          "100_last": 0.3837322161447811,
+          "100_image": 0.3723131343375832
+        }
+      },
+      "2": {
+        "view": "75_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.34819842509054727,
+          "50_image": 0.35163247521458135,
+          "75_last": 0.36842194416322016,
+          "75_image": 0.38322986557838956,
+          "100_last": 0.3793097586855754,
+          "100_image": 0.3648386484333101
+        }
+      },
+      "3": {
+        "view": "75_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3514425183001845,
+          "50_image": 0.3548502240185254,
+          "75_last": 0.3714429529987738,
+          "75_image": 0.38634408290830646,
+          "100_last": 0.3841840429187217,
+          "100_image": 0.37018643521149097
+        }
+      },
+      "4": {
+        "view": "100_last",
+        "inner_filtered_contrast": {
+          "50_last": 0.34452187468227985,
+          "50_image": 0.34775250734063845,
+          "75_last": 0.3654618278795562,
+          "75_image": 0.37697633263301367,
+          "100_last": 0.3783171935801182,
+          "100_image": 0.36264203714252424
+        }
+      },
+      "5": {
+        "view": "75_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3480977494025511,
+          "50_image": 0.3522398052816878,
+          "75_last": 0.3689313673317848,
+          "75_image": 0.38269393733391127,
+          "100_last": 0.3800013096874281,
+          "100_image": 0.3640917118801775
+        }
+      },
+      "trainonly": {
+        "view": "75_image",
+        "inner_filtered_contrast": {
+          "50_last": 0.3493402380175647,
+          "50_image": 0.3538376768306267,
+          "75_last": 0.37328872656371254,
+          "75_image": 0.39162461258731796,
+          "100_last": 0.386202347081125,
+          "100_image": 0.3725920203754282
+        }
+      }
+    },
+    "VW": {
+      "1": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.46280345731202455
+        }
+      },
+      "2": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.45644346159009336
+        }
+      },
+      "3": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.45544022245470256
+        }
+      },
+      "4": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.4459220837838354
+        }
+      },
+      "5": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.45821056409377336
+        }
+      },
+      "trainonly": {
+        "view": "embedding",
+        "inner_filtered_contrast": {
+          "embedding": 0.4676427076867739
+        }
+      }
+    }
+  },
+  "leak": {
+    "V32": {
+      "views_identical": true,
+      "max_head_difference": 0.0,
+      "passed": true
+    },
+    "V27": {
+      "views_identical": true,
+      "max_head_difference": 0.0,
+      "passed": true
+    },
+    "VG": {
+      "views_identical": true,
+      "max_head_difference": 0.0,
+      "passed": true
+    },
+    "VW": {
+      "views_identical": true,
+      "max_head_difference": 0.0,
+      "passed": true
+    }
+  },
+  "feature_replay": {
+    "V32": 0.0,
+    "V27": 0.0,
+    "VG": 0.0,
+    "VW": 0.0
+  }
+}

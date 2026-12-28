@@ -1,0 +1,27 @@
+{
+  "experiment": "EXP-049",
+  "stage": "search",
+  "source": "b1d46c8",
+  "models": [
+    "V32",
+    "V27",
+    "VG",
+    "VW"
+  ],
+  "c32": true,
+  "config_sha256": "9f85221444a23b89d1039e7f1fdce1e39bc9aa9395438febfd5d0f5b2d251e29",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.12.10",
+  "numpy": "2.2.6",
+  "seconds": 91.2031774520874,
+  "files": {
+    "development/development.json": "b75447a0e6db6c1a445b9ca2953148a2af02e0d0c146b30c4aeb2d0ba0ee24e8",
+    "development/predictions.csv": "41f4af56f06c171e0060dcbf41456e89fc22e4c7bd28e14464494d3c3dd31712",
+    "search/decision.json": "75d110acc44d7a8fe949c88f70bb17d2c7ecc3d3eb5200e952d6888c6dd1aec5",
+    "search/grid.csv": "f7249e3b0157aad1df9b1e4394a4af254c1e06320a5e3afc4eff460b9a46e07a",
+    "search/p2_rows.csv": "0e956550b03d1aec0d9c46465573189eeb6d2c8e8b1d57cf154e3e2477bad1f7",
+    "search/pairs.csv": "470e0f1de569c4f61153d33fedf7421376d2f2674aa2df718cc47ea7344e7b8a",
+    "search/top20.csv": "641adc4137960941aff79a060d059972554cca979548eed5192485693dad5bdd",
+    "standalone.json": "12c041f0bc52ae29dca68781ff6fbe05238bf6df670a3e09b458244f65f716dc"
+  }
+}
