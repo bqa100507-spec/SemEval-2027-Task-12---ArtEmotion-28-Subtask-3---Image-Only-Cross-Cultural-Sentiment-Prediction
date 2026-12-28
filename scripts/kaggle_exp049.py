@@ -129,7 +129,7 @@ class Run:
         if re.search(r"error|public dataset is being created", answer, re.I):
             raise CliError(answer[-800:])
         self.save(dataset={"ref": ref, "zip_sha256": sha(folder / "exp049_code.zip")})
-        log(answer.splitlines()[-1])
+        log("dataset sent")
         for _ in range(40):
             time.sleep(10)
             try:
