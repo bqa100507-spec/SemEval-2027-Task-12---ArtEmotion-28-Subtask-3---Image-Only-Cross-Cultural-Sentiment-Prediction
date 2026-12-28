@@ -159,7 +159,8 @@
   "duplicates": "a=0 is one row for every V_new, b=1 one row for every C_old, w=0 one row for every C part",
   "candidate": "best filtered Contrast among rows with full Contrast delta >= 0 and Log Loss delta <= +0.003 bits in both scopes. Rows within 0.0002 of it are tied: fewest new models (V32, V27, VG, VW, C32) first, then the higher filtered Contrast, then grid order. ABC is a row of the grid",
   "nested": "the same choice on four folds, scored on the fifth; the five held-out parts are joined, and the delta to ABC gets 20,000 painting bootstrap draws",
-  "C32": "EXP-037 recipe, seed 203037; hidden width 5120, LoRA on the last 14 of 64 layers, bf16 instead of FP16 for the 4-bit compute dtype and autocast; torch 2.7.1 with CUDA 12.8 because CUDA 12.6 wheels do not support the RTX PRO 6000"
+  "C32": "EXP-037 recipe, seed 203037; hidden width 5120, LoRA on the last 14 of 64 layers, bf16 instead of FP16 for the 4-bit compute dtype and autocast; torch 2.7.1 with CUDA 12.8 because CUDA 12.6 wheels do not support the RTX PRO 6000",
+  "small_gpu": "owner approval 2026-12-28, before any EXP-049 feature existed: V_VW alone may run on one L4 (24 GB), because no big GPU was granted since 2026-12-27; the job itself is unchanged"
  },
  "inputs": {
   "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",

@@ -36,6 +36,7 @@ def requests(config, pins, config45, vlm, source, deadline):
     for name in ORDER:
         spec = {k: v[k] for k in ("instruction", "min_pixels", "max_pixels", "depths")} | v["models"][name] | pins[name]
         out[f"V_{name}"] = {"command": "features", "environment": spec["environment"], "drop_weights": name != "V32",
+                            "small_gpu": name == "VW",
                             "body": {"spec": spec, "items": f"{DATA}/exp049/items.json",
                                      "replay_images": v["replay_images"]}}
     c = config["C"]

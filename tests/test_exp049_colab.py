@@ -46,7 +46,7 @@ def test_probe_refuses_a_missing_or_failing_nvidia_smi():
 
 @pytest.mark.parametrize("line", [BAD["T4"], BAD["L4"], BAD["A100-40"]])
 def test_worker_stops_with_wrong_gpu_before_anything_is_downloaded(tmp_path, monkeypatch, line):
-    monkeypatch.setattr(worker.gate, "probe", lambda: gate.gate(HEAD + line))
+    monkeypatch.setattr(worker.gate, "probe", lambda **_: gate.gate(HEAD + line))
     monkeypatch.setattr(worker, "environment", lambda *_: pytest.fail("the environment was built"))
     request = tmp_path / "r.json"
     request.write_text(json.dumps({"job": "V_V32"}))
@@ -333,3 +333,25 @@ def test_a_hidden_session_is_found_after_the_network_returns(tmp_path):
     cli.call = call
     assert controller(cli, tmp_path).request(("--gpu", "G4")) is False
     assert cli.ghosts == {"other-project"} and down["n"] == 4
+
+
+L4 = "NVIDIA L4, 23034 MiB"
+
+
+def test_the_l4_exception_is_exact():
+    assert gate.gate(HEAD + L4, small=True)["accepted"] and not gate.gate(HEAD + L4)["accepted"]
+    for other in ("NVIDIA L40S, 46068 MiB", "Tesla T4, 15360 MiB", "NVIDIA L4, 11000 MiB"):
+        assert not gate.gate(HEAD + other, small=True)["accepted"]
+    assert gate.probe(lambda *_, **__: subprocess.CompletedProcess([], 0, HEAD + L4, ""), small=True)["accepted"]
+
+
+def test_the_l4_mode_requests_an_l4_and_only_for_the_allowed_job(tmp_path):
+    cli = FakeColab([L4], tmp_path)
+    c = controller(cli, tmp_path)
+    c.small = True
+    c.state["attempts"].append({"time": "2026-12-28T17:00:00+07:00", "requested": "G4", "accepted": False})
+    assert c.pause() == 0  # a refused G4 does not delay the L4
+    c.acquire()
+    assert [a for a in cli.calls if a[0] == "new"] == [("new", "-s", colab.SESSION, "--gpu", "L4")] and cli.live == L4
+    with pytest.raises(ValueError, match="only V_VW"):
+        c.run([{"job": "V_V27", "small_gpu": False}])

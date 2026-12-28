@@ -98,7 +98,7 @@ def main():
     def report(state, **more):
         write(status, {"job": job, "state": state, "started": tick, "updated": time.time(), "timing": timing} | more)
 
-    checked = gate.probe()
+    checked = gate.probe(small=request.get("small_gpu", False))
     if not checked["accepted"]:
         report(gate.WRONG_GPU, gate=checked)
         print(f"{gate.WRONG_GPU}: {checked['reason']}", flush=True)
