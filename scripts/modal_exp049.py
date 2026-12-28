@@ -128,6 +128,9 @@ def main():
     else:
         for task in args.tasks:
             try:
+                if all((args.folder / "gpu" / job).exists() for job in TASKS[task][0]):
+                    say(f"{task}: already here from another platform")
+                    continue
                 run(task, args.folder, say)
             except Exception as error:  # noqa: BLE001 - never start the next paid task after a failure
                 say(f"STOPPED: {error}")

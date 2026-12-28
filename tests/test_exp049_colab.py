@@ -472,6 +472,11 @@ def test_modal_starts_no_second_task_after_a_failure(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as stop:
         local.main()
     assert stop.value.code == 2 and [t for a, t in calls if a == "launch"] == ["v27"]
+    calls.clear()  # a result that Colab delivered in the meantime is not paid for again
+    (tmp_path / "gpu/V_V27").mkdir(parents=True)
+    monkeypatch.setattr(sys, "argv", ["x", "run", "v27", "--folder", str(tmp_path)])
+    local.main()
+    assert calls == []
 
 
 def test_the_modal_file_uploads_the_bundle_alone():
