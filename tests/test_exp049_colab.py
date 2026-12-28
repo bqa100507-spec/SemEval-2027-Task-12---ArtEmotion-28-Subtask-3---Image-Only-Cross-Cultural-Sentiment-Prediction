@@ -358,3 +358,34 @@ def test_the_l4_is_given_back_before_a_job_that_needs_a_big_gpu(tmp_path, monkey
     monkeypatch.setattr(c, "watch", watch)
     jobs = [{"job": "V_VW", "archives": [], "small_gpu": True}, {"job": "V_V27", "archives": [], "small_gpu": False}]
     assert c.run(jobs) == 0 and used == [("V_VW", L4), ("V_V27", GOOD["A100"])] and cli.live is None
+
+
+T4 = "Tesla T4, 15360 MiB\n"
+
+
+def test_the_kaggle_gate_takes_exactly_two_t4():
+    assert gate.kaggle_gate(HEAD + T4 * 2)["accepted"]
+    for text in (T4, T4 * 3, T4 + L4, L4, GOOD["A100"]):
+        assert not gate.kaggle_gate(HEAD + text)["accepted"]
+    assert not gate.gate(HEAD + T4 * 2, small=True)["accepted"]
+
+
+def test_a_kaggle_result_is_checked_and_unpacked(tmp_path):
+    kaggle = pytest.importorskip("kaggle_exp049")
+    folder = tmp_path / "jobs/V_VW"
+    folder.mkdir(parents=True)
+    (folder / "a.bin").write_bytes(b"x" * 9000)
+    worker.seal(folder, "V_VW", {})
+    worker.pack(folder, tmp_path / "out", part=4096)
+    kaggle.unpack(tmp_path / "out", tmp_path / "gpu")
+    assert (tmp_path / "gpu/V_VW/a.bin").stat().st_size == 9000
+    (tmp_path / "out/part0000").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="damaged"):
+        kaggle.unpack(tmp_path / "out", tmp_path / "gpu2")
+
+
+def test_the_two_gpu_map_covers_every_layer_once():
+    from st3.exp049_gpu import two_gpu_map
+    split = two_gpu_map(32)
+    layers = [split[f"model.language_model.layers.{i}"] for i in range(32)]
+    assert layers == [0] * 16 + [1] * 16 and split["model.visual"] == 0 and split["lm_head"] == 1

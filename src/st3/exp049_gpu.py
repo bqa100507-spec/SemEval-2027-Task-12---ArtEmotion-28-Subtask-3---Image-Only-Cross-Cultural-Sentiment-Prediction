@@ -149,6 +149,30 @@ class WemmReader:
         return unit(hidden[:, -1])
 
 
+def two_gpu_map(layers, devices=(0, 1)):
+    """WeMM over two GPUs: vision, embeddings and the first half of the decoder, then the rest."""
+    text, first, second = "model.language_model", *devices
+    return {"model.visual": first, f"{text}.embed_tokens": first, f"{text}.rotary_emb": first,
+            **{f"{text}.layers.{i}": first if i < layers // 2 else second for i in range(layers)},
+            f"{text}.norm": second, "lm_head": second}
+
+
+def bf16_convolutions():
+    """The T4 has no native bf16: when cuDNN cannot run such a convolution, PyTorch's own kernels do."""
+    import torch
+    import torch.nn.functional as F
+
+    try:
+        ones = lambda *shape: torch.ones(shape, dtype=torch.bfloat16, device="cuda")  # noqa: E731
+        F.conv3d(ones(1, 3, 2, 16, 16), ones(8, 3, 2, 16, 16))
+        F.conv1d(ones(1, 8, 16), ones(8, 1, 4), groups=8)
+        return "cudnn"
+    except RuntimeError as error:
+        torch.backends.cudnn.enabled = False
+        print(f"cuDNN is off: {str(error)[:200]}", flush=True)
+        return "native"
+
+
 def load_reader(spec, directory, device=0):
     """The reader of one pinned snapshot: bf16 weights on one GPU, no quantization, every weight accounted for."""
     import torch
@@ -156,6 +180,8 @@ def load_reader(spec, directory, device=0):
 
     options = {"dtype": torch.bfloat16, "attn_implementation": "sdpa", "local_files_only": True,
                "output_loading_info": True, "device_map": {"": device}}
+    if spec.get("placement") == "two_gpus":
+        options["device_map"] = two_gpu_map(spec["layers"])
     if spec["family"] == "wemm":
         from .exp041_gpu import remote_class
 
@@ -209,6 +235,7 @@ def machine():
 
     return {"gpu": torch.cuda.get_device_name(0), "total_memory": torch.cuda.get_device_properties(0).total_memory,
             "peak_reserved": torch.cuda.max_memory_reserved(0),
+            "peak_reserved_all": [torch.cuda.max_memory_reserved(i) for i in range(torch.cuda.device_count())],
             "versions": {n: importlib.metadata.version(n) for n in ("torch", "transformers", "accelerate", "numpy")}}
 
 
@@ -232,6 +259,7 @@ def features(body):
     import torch
 
     spec = body["spec"]
+    convolutions = bf16_convolutions()
     directory = snapshot(spec, body["cache"])
     tick = time.time()
     reader = load_reader(spec, directory)
@@ -240,7 +268,7 @@ def features(body):
     text, inputs = reader.inputs(items[0][1])
     torch.cuda.reset_peak_memory_stats()
     result = extract(reader, items, Path(body["folder"]), body["replay_images"])
-    return result | {"prompt": text, "first_inputs": {k: list(v.shape) for k, v in inputs.items()}, "machine": machine()}
+    return result | {"prompt": text, "first_inputs": {k: list(v.shape) for k, v in inputs.items()}, "machine": machine(), "convolutions": convolutions}
 
 
 # Arm C.

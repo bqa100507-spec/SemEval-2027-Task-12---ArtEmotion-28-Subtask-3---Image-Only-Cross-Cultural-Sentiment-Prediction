@@ -12,6 +12,8 @@ NAMES = ("RTX PRO 6000", "A100", "H100")
 WRONG_GPU = "WRONG_GPU"
 # Owner approval 2026-12-28, for the 9B WeMM job (V_VW) alone: 18.8 GB of bf16 weights on one L4.
 SMALL_NAME, SMALL_MIB = "NVIDIA L4", 22_000
+# Owner approval 2026-12-28, for the same job alone: Kaggle's two T4, the model split over both.
+KAGGLE_NAME, KAGGLE_MIB = "Tesla T4", 15_000
 
 
 def parse(text):
@@ -41,7 +43,14 @@ def gate(text, small=False):
     return {"accepted": reason is None, "gpus": gpus, "reason": reason}
 
 
-def probe(run=subprocess.run, small=False):
+def kaggle_gate(text):
+    """As ``gate``, for exactly two T4."""
+    gpus = parse(text)
+    good = len(gpus) == 2 and all(n == KAGGLE_NAME and m >= KAGGLE_MIB for n, m in gpus)
+    return {"accepted": good, "gpus": gpus, "reason": None if good else f"expected two {KAGGLE_NAME}, found {gpus}"}
+
+
+def probe(run=subprocess.run, small=False, kaggle=False):
     """The gate on this machine; a missing or failing ``nvidia-smi`` is a refusal."""
     try:
         result = run(QUERY, capture_output=True, text=True, timeout=60)
@@ -49,4 +58,4 @@ def probe(run=subprocess.run, small=False):
         return {"accepted": False, "gpus": [], "reason": f"nvidia-smi did not run: {type(error).__name__}"}
     if result.returncode:
         return {"accepted": False, "gpus": [], "reason": f"nvidia-smi failed with status {result.returncode}"}
-    return gate(result.stdout, small)
+    return kaggle_gate(result.stdout) if kaggle else gate(result.stdout, small)
