@@ -313,8 +313,10 @@ os.remove(target)
             with tarfile.open(archive) as tar:
                 tar.extractall(folder, filter="data")
             verify(folder / job, job)
-            if target.exists():
-                raise RuntimeError(f"{target} exists already")
+            if target.exists():  # another platform finished the same job first; its sealed result stays
+                verify(target, job)
+                self.tell(f"{job} arrived from another platform first; that result is kept")
+                return
             shutil.move(folder / job, target)
 
     # Jobs.
@@ -397,6 +399,11 @@ v = {{'status': text('{REMOTE}/status/{job}.json'), 'log': text('{REMOTE}/logs/{
                 request = pending[0]
                 self.small = bool(request.get("small_gpu"))
                 self.acquire()  # an L4 left from the job before is refused here when this job needs a big GPU
+                if self.done(request):  # finished on another platform during the wait
+                    self.tell(f"{request['job']} is already here from another platform")
+                    pending.pop(0)
+                    self.forecast(request, pending, self.usage("check before the folds"))
+                    continue
                 try:
                     for archive in request["archives"]:
                         self.upload(archive)

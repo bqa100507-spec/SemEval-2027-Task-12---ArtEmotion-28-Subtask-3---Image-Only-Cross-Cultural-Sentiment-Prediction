@@ -480,3 +480,26 @@ def test_the_modal_file_uploads_the_bundle_alone():
     data = tomllib.loads(local.toml({"src", "configs", local.BUNDLE}))
     assert data["defaults"]["exclude"] == ["configs", "src"] and data["defaults"]["retries"] == 0
     assert data["defaults"]["gpu"] == ["A100-80GB", "RTX-PRO-6000"] and set(data["tasks"]) == set(local.TASKS)
+
+
+@pytest.mark.parametrize("change, code, started", [({}, 0, ["C32_fold1"]), ({"finite": False}, 2, [])])
+def test_a_smoke_finished_on_modal_during_the_wait_still_decides_the_folds(tmp_path, monkeypatch, change, code, started):
+    cli = FakeColab([GOOD["A100"]], tmp_path)
+    cli.smoke = SMOKE | change
+    c = runnable(cli, tmp_path, monkeypatch)
+    acquire = c.acquire
+
+    def wait_for_a_gpu():
+        acquire()
+        folder = c.results / "C32_smoke"
+        if not folder.exists():  # the other platform's sealed result arrives while the controller waits
+            folder.mkdir(parents=True)
+            (folder / "result.json").write_text(json.dumps(cli.smoke))
+            worker.seal(folder, "C32_smoke", {})
+    said = []
+    monkeypatch.setattr(c, "acquire", wait_for_a_gpu)
+    monkeypatch.setattr(c, "tell", said.append)
+    assert c.run(jobs("C32_smoke", "C32_fold1")) == code
+    assert cli.started == started
+    assert "C32_smoke is already here from another platform" in said
+    assert any("a loss is not finite" in line for line in said) == bool(code)
