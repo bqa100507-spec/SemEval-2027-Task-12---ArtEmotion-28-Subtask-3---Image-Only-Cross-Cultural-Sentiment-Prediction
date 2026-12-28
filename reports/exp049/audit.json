@@ -1,0 +1,346 @@
+{
+  "status": "PASS",
+  "mismatches": [],
+  "largest_metric_difference": 1.1102230246251565e-15,
+  "largest_grid_difference": 4.999998193255806e-09,
+  "source": "b1d46c8",
+  "rows": 8910,
+  "views": {
+    "V32": {
+      "1": "50_image",
+      "2": "50_image",
+      "3": "50_image",
+      "4": "50_image",
+      "5": "50_image",
+      "trainonly": "50_image"
+    },
+    "V27": {
+      "1": "100_image",
+      "2": "100_image",
+      "3": "100_image",
+      "4": "100_image",
+      "5": "100_image",
+      "trainonly": "100_image"
+    },
+    "VG": {
+      "1": "75_image",
+      "2": "75_image",
+      "3": "75_image",
+      "4": "100_last",
+      "5": "75_image",
+      "trainonly": "75_image"
+    },
+    "VW": {
+      "1": "embedding",
+      "2": "embedding",
+      "3": "embedding",
+      "4": "embedding",
+      "5": "embedding",
+      "trainonly": "embedding"
+    }
+  },
+  "candidate": {
+    "row": 3711,
+    "choice": [
+      "V32+V27",
+      0.5,
+      0.2,
+      "C6_4B_3seed",
+      0.0,
+      0.2
+    ]
+  },
+  "against_ABC": {
+    "full": {
+      "delta": 0.0014755262697372928,
+      "log_loss_delta": 0.0010828831666365168,
+      "fold_deltas": {
+        "1": 0.0013525569707434348,
+        "2": -0.0010060711994323013,
+        "3": 0.002409638251007429,
+        "4": 0.0032191102060504795,
+        "5": 0.0013980855984823126
+      },
+      "fold_wins": 4,
+      "bootstrap_95": [
+        -0.00015149672720981674,
+        0.0031078785256382618
+      ],
+      "trimmed_delta": 0.0018516861244326573,
+      "paintings": 1269
+    },
+    "filtered": {
+      "delta": 0.001599712416960608,
+      "log_loss_delta": 0.001255518573857084,
+      "fold_deltas": {
+        "1": 0.001984118191211026,
+        "2": -0.0012163969875180203,
+        "3": 0.0015177947428828276,
+        "4": 0.004305948830087614,
+        "5": 0.0014401326551300997
+      },
+      "fold_wins": 4,
+      "bootstrap_95": [
+        -0.00018587784343813738,
+        0.003343553433900038
+      ],
+      "trimmed_delta": 0.0016019465175508777,
+      "paintings": 1252
+    }
+  },
+  "official": {
+    "ABC": {
+      "full": {
+        "cultural_contrast": 0.4748877099614002,
+        "log_loss": 0.6878481073561419
+      },
+      "filtered": {
+        "cultural_contrast": 0.48627122451942734,
+        "log_loss": 0.6959327097379864
+      }
+    },
+    "candidate": {
+      "full": {
+        "cultural_contrast": 0.47636323623113747,
+        "log_loss": 0.6889309905227784
+      },
+      "filtered": {
+        "cultural_contrast": 0.48787093693638794,
+        "log_loss": 0.6971882283118435
+      }
+    },
+    "nested1": {
+      "full": {
+        "cultural_contrast": 0.4761354121411919,
+        "log_loss": 0.6884575851377506
+      },
+      "filtered": {
+        "cultural_contrast": 0.4876092502970142,
+        "log_loss": 0.6966049025371074
+      }
+    },
+    "nested2": {
+      "full": {
+        "cultural_contrast": 0.476520310931319,
+        "log_loss": 0.6905491188548758
+      },
+      "filtered": {
+        "cultural_contrast": 0.48770151138236745,
+        "log_loss": 0.698868229636332
+      }
+    },
+    "nested3": {
+      "full": {
+        "cultural_contrast": 0.476026829745962,
+        "log_loss": 0.687989809252894
+      },
+      "filtered": {
+        "cultural_contrast": 0.4875481162556509,
+        "log_loss": 0.6962039991035665
+      }
+    },
+    "nested4": {
+      "full": {
+        "cultural_contrast": 0.475850288997878,
+        "log_loss": 0.6861688984227724
+      },
+      "filtered": {
+        "cultural_contrast": 0.48756280311478073,
+        "log_loss": 0.6942356125533211
+      }
+    },
+    "nested5": {
+      "full": {
+        "cultural_contrast": 0.476026829745962,
+        "log_loss": 0.687989809252894
+      },
+      "filtered": {
+        "cultural_contrast": 0.4875481162556509,
+        "log_loss": 0.6962039991035665
+      }
+    }
+  },
+  "nested": {
+    "folds": [
+      {
+        "held_out_fold": 1,
+        "row": 345,
+        "choice": [
+          "V32",
+          0.25,
+          0.2,
+          "C6_4B_3seed",
+          0.0,
+          0.2
+        ],
+        "delta": -0.0003093372751957777
+      },
+      {
+        "held_out_fold": 2,
+        "row": 3698,
+        "choice": [
+          "V32+V27",
+          0.5,
+          0.2,
+          "C6_4B_3seed",
+          0.0,
+          0.1
+        ],
+        "delta": -0.002892886458724698
+      },
+      {
+        "held_out_fold": 3,
+        "row": 1335,
+        "choice": [
+          "V27",
+          0.5,
+          0.2,
+          "C6_4B_3seed",
+          0.0,
+          0.2
+        ],
+        "delta": -0.00028785193705208793
+      },
+      {
+        "held_out_fold": 4,
+        "row": 1150,
+        "choice": [
+          "V27",
+          0.25,
+          0.2,
+          "C6_4B_3seed",
+          0.0,
+          0.3
+        ],
+        "delta": 0.0030324190201512654
+      },
+      {
+        "held_out_fold": 5,
+        "row": 1335,
+        "choice": [
+          "V27",
+          0.5,
+          0.2,
+          "C6_4B_3seed",
+          0.0,
+          0.2
+        ],
+        "delta": 0.00011700535357883157
+      }
+    ],
+    "delta": -7.55038476711814e-05,
+    "bootstrap_95": [
+      -0.001991988262290917,
+      0.0018416979537282216
+    ],
+    "fold_wins": 2
+  },
+  "decision": "NO_CHANGE",
+  "plain_loop_k1_max_difference": {
+    "P2": {
+      "('none', 0.0, 0.5)": 0.0,
+      "('VW', 1.0, 0.2)": 0.0,
+      "('VG+VW', 0.5, 0.35)": 0.0,
+      "('V27', 0.25, 0.2)": 0.0,
+      "('V27', 0.5, 0.2)": 0.0,
+      "('V32', 0.25, 0.2)": 0.0,
+      "('V32+V27', 0.5, 0.2)": 0.0,
+      "('V32', 0.5, 0.2)": 0.0
+    },
+    "Development": {
+      "('none', 0.0, 0.5)": 0.0,
+      "('VW', 1.0, 0.2)": 0.0,
+      "('VG+VW', 0.5, 0.35)": 0.0,
+      "('V27', 0.25, 0.2)": 0.0,
+      "('V27', 0.5, 0.2)": 0.0,
+      "('V32', 0.25, 0.2)": 0.0,
+      "('V32+V27', 0.5, 0.2)": 0.0,
+      "('V32', 0.5, 0.2)": 0.0
+    }
+  },
+  "development": {
+    "ABC": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "filtered": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "candidate": {
+      "full": {
+        "cultural_contrast": 0.4970620960459467,
+        "log_loss": 0.7201723361328297
+      },
+      "filtered": {
+        "cultural_contrast": 0.48201279064054875,
+        "log_loss": 0.740279492976072
+      }
+    },
+    "K1_V32": {
+      "full": {
+        "cultural_contrast": 0.4862944351530149,
+        "log_loss": 0.727106357798741
+      },
+      "filtered": {
+        "cultural_contrast": 0.46544380979106975,
+        "log_loss": 0.748765133980429
+      }
+    },
+    "K1_V27": {
+      "full": {
+        "cultural_contrast": 0.4961376891389266,
+        "log_loss": 0.7324912254417243
+      },
+      "filtered": {
+        "cultural_contrast": 0.47454938893869375,
+        "log_loss": 0.7539568151835444
+      }
+    },
+    "K1_VG": {
+      "full": {
+        "cultural_contrast": 0.4798447220142402,
+        "log_loss": 0.7382316234147757
+      },
+      "filtered": {
+        "cultural_contrast": 0.4577777928241302,
+        "log_loss": 0.7625382883487327
+      }
+    },
+    "K1_VW": {
+      "full": {
+        "cultural_contrast": 0.4892875348715466,
+        "log_loss": 0.7216304227841421
+      },
+      "filtered": {
+        "cultural_contrast": 0.47456388400950483,
+        "log_loss": 0.7430561120336389
+      }
+    }
+  },
+  "development_zips": {
+    "candidate": {
+      "name": "exp049_candidate_trainonly_submission.zip",
+      "sha256": "37b50dd64fa1aeb579d28cb4da9f3d608db384ad48990156ee8edf806697757a"
+    },
+    "K1_V32": {
+      "name": "exp049_K1_V32_trainonly_submission.zip",
+      "sha256": "09baa115cc687b24234824fd635f1b6014f64a8b883a4072003b3eea5a0747f7"
+    },
+    "K1_V27": {
+      "name": "exp049_K1_V27_trainonly_submission.zip",
+      "sha256": "ae62e401f2df3691ee5feaf6cc428b3f73e2b6b81defc021b01334d6a79490a1"
+    },
+    "K1_VG": {
+      "name": "exp049_K1_VG_trainonly_submission.zip",
+      "sha256": "bf6b0208341763c551e77cebd5bfd7290f8216981ab156a74b71390b51dd60da"
+    },
+    "K1_VW": {
+      "name": "exp049_K1_VW_trainonly_submission.zip",
+      "sha256": "c67f58a021c33716300323ff07a3d969da81863f953a4d182ede45bd2cbffc5f"
+    }
+  },
+  "seconds": 139.52948689460754
+}
