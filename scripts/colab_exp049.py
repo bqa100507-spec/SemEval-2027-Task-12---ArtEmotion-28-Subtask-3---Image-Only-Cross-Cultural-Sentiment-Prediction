@@ -32,7 +32,7 @@ import exp049_gate as gate  # noqa: E402
 SESSION = "exp049"
 REMOTE = "/content/exp049"
 REQUESTS = (("--gpu", "G4"), ("--gpu", "A100", "--high-mem"), ("--gpu", "H100"))
-SMALL_REQUESTS = (("--gpu", "L4"),)  # ``--small-gpu``: only for requests that allow it (V_VW)
+SMALL_REQUESTS = (("--gpu", "L4"),)  # asked for last, and only while the next job allows it (V_VW)
 # Owner request 2026-12-28: ask more often than on 2026-12-27 (45-55 min quiet, 4-4.5 h busy), still less in the busy hours.
 # Google publishes no schedule. The quiet hours here are the US evening and night (03:00-12:00 UTC).
 ZONE = datetime.timezone(datetime.timedelta(hours=7))
@@ -138,10 +138,10 @@ PROBE = "try:\n    import subprocess\n    r = subprocess.run(%r, capture_output=
 
 
 class Controller:
-    def __init__(self, cli, state_path, results, deadline, sleep=time.sleep, clock=time.time, say=print,
-                 small=False):
+    def __init__(self, cli, state_path, results, deadline, sleep=time.sleep, clock=time.time, say=print):
         self.cli, self.path, self.results, self.deadline = cli, Path(state_path), Path(results), deadline
-        self.sleep, self.clock, self.say, self.small = sleep, clock, say, small
+        self.sleep, self.clock, self.say = sleep, clock, say
+        self.small = False  # whether the next job may use one L4
         self.state = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {
             "attempts": [], "usage": [], "jobs": {}, "forecasts": []}
         self.uploaded = {}
@@ -221,8 +221,7 @@ class Controller:
 
     def pause(self):
         """Seconds still to wait after the last refused request, also across restarts of this script."""
-        refused = [a["time"] for a in self.state["attempts"] if not a["accepted"]
-                   and (a.get("requested") == "L4") == self.small]
+        refused = [a["time"] for a in self.state["attempts"] if not a["accepted"]]
         if not refused:
             return 0
         return max(0., next_round(datetime.datetime.fromisoformat(refused[-1]).timestamp()) - self.clock())
@@ -239,7 +238,7 @@ class Controller:
                 raise Stop(4, "the compute-unit balance is empty")
             refused = {a["requested"] for a in self.state["attempts"] if a.get("reason") == "not entitled"}
             answers = []
-            for flags in (f for f in (SMALL_REQUESTS if self.small else REQUESTS) if " ".join(f[1:]) not in refused):
+            for flags in (f for f in REQUESTS + SMALL_REQUESTS * self.small if " ".join(f[1:]) not in refused):
                 if self.clock() > self.deadline:
                     raise Stop(3, "no big GPU before the deadline of this arm")
                 try:
@@ -401,14 +400,13 @@ v = {{'status': text('{REMOTE}/status/{job}.json'), 'log': text('{REMOTE}/logs/{
 
     def run(self, requests):
         """``requests``: ordered jobs with their input archives. The session is stopped whatever happens."""
-        if self.small and not all(r.get("small_gpu") for r in requests):
-            raise ValueError("only V_VW may use a small GPU")
         pending = [r for r in requests if not self.done(r)]
         code = 0
         try:
             while pending:
                 request = pending[0]
-                self.acquire()
+                self.small = bool(request.get("small_gpu"))
+                self.acquire()  # an L4 left from the job before is refused here when this job needs a big GPU
                 try:
                     for archive in request["archives"]:
                         self.upload(archive)
@@ -498,7 +496,6 @@ def main():
     parser.add_argument("--handoff", type=Path, required=True, help="Folder of package_exp049.py")
     parser.add_argument("--output", type=Path, required=True, help="runs/exp049")
     parser.add_argument("--deadline", required=True, help="Local ISO time; no new session is requested after it")
-    parser.add_argument("--small-gpu", action="store_true", help="Request an L4 (owner approval, V_VW only)")
     parser.add_argument("--binary", type=Path, default=Path.home() / ".local/bin/colab")
     args = parser.parse_args()
     plan = json.loads((args.handoff / "requests.json").read_text(encoding="utf-8"))
@@ -509,8 +506,7 @@ def main():
     local.mkdir(parents=True, exist_ok=True)
     cli = Colab(args.binary, local / "sessions.json", args.output / "colab_cli.log")
     deadline = datetime.datetime.fromisoformat(args.deadline).timestamp()
-    raise SystemExit(Controller(cli, args.output / "colab_state.json", results, deadline,
-                                small=args.small_gpu).run(requests))
+    raise SystemExit(Controller(cli, args.output / "colab_state.json", results, deadline).run(requests))
 
 
 if __name__ == "__main__":

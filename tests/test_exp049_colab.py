@@ -345,13 +345,24 @@ def test_the_l4_exception_is_exact():
     assert gate.probe(lambda *_, **__: subprocess.CompletedProcess([], 0, HEAD + L4, ""), small=True)["accepted"]
 
 
-def test_the_l4_mode_requests_an_l4_and_only_for_the_allowed_job(tmp_path):
-    cli = FakeColab([L4], tmp_path)
-    c = controller(cli, tmp_path)
-    c.small = True
-    c.state["attempts"].append({"time": "2026-12-28T17:00:00+07:00", "requested": "G4", "accepted": False})
-    assert c.pause() == 0  # a refused G4 does not delay the L4
-    c.acquire()
-    assert [a for a in cli.calls if a[0] == "new"] == [("new", "-s", colab.SESSION, "--gpu", "L4")] and cli.live == L4
-    with pytest.raises(ValueError, match="only V_VW"):
-        c.run([{"job": "V_V27", "small_gpu": False}])
+def test_a_round_asks_for_the_l4_last_and_only_for_the_allowed_job(tmp_path):
+    for small, wanted in ((True, ["G4", "A100", "H100", "L4"]), (False, ["G4", "A100", "H100"])):
+        cli = FakeColab(["refuse"] * 3 + [L4 if small else GOOD["A100"]], tmp_path)
+        c = controller(cli, tmp_path)
+        c.small = small
+        c.acquire()
+        assert [a[4] for a in cli.calls if a[0] == "new"][:len(wanted)] == wanted
+        assert cli.live == (L4 if small else GOOD["A100"])
+
+
+def test_the_l4_is_given_back_before_a_job_that_needs_a_big_gpu(tmp_path, monkeypatch):
+    cli = FakeColab(["refuse"] * 3 + [L4, GOOD["A100"]], tmp_path)
+    c, used = controller(cli, tmp_path), []
+    monkeypatch.setattr(c, "upload", lambda archive: None)
+    monkeypatch.setattr(c, "start", lambda request: used.append((request["job"], cli.live)))
+
+    def watch(request, pid):
+        return {"timing": {}, "gate": gate.gate(HEAD + cli.live, True), "manifest": job_on_vm(cli, request["job"])}
+    monkeypatch.setattr(c, "watch", watch)
+    jobs = [{"job": "V_VW", "archives": [], "small_gpu": True}, {"job": "V_V27", "archives": [], "small_gpu": False}]
+    assert c.run(jobs) == 0 and used == [("V_VW", L4), ("V_V27", GOOD["A100"])] and cli.live is None
