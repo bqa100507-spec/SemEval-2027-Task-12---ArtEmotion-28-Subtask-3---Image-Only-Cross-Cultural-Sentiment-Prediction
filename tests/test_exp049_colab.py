@@ -319,3 +319,17 @@ def test_the_handoff_requests_cover_the_plan_and_never_the_gold(tmp_path):
     assert plan["C32_fold1"]["body"]["runtime"]["torch"] == "2.7.1+cu128" and not plan["V_V32"]["drop_weights"]
     with tarfile.open(tmp_path / "t.tar", "w") as tar, pytest.raises(ValueError, match="must not leave"):
         package.add(tar, "data/base/scoring/dev_gold.csv", b"")
+
+
+def test_a_hidden_session_is_found_after_the_network_returns(tmp_path):
+    cli = FakeColab(["ghost"], tmp_path)
+    real, down = cli.call, {"n": 0}
+
+    def call(*args, **kwargs):
+        if args[0] == "sessions" and "ghost" in cli.ghosts and down["n"] < 4:
+            down["n"] += 1
+            return 1, "ConnectionError"
+        return real(*args, **kwargs)
+    cli.call = call
+    assert controller(cli, tmp_path).request(("--gpu", "G4")) is False
+    assert cli.ghosts == {"other-project"} and down["n"] == 4

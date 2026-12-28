@@ -201,11 +201,21 @@ class Controller:
         self.state["attempts"].append({"time": now(), "requested": label, "received": None, "accepted": False,
                                        "reason": reason})
         self.save()
-        for endpoint in self.cli.endpoints(flags[1]) - before:  # assigned on the server although the request failed
+        for endpoint in self.endpoints_after(flags[1]) - before:  # assigned on the server although the request failed
             self.cli.call("stop", "-s", endpoint)
         if reason == "not entitled":
             return None
         return False
+
+    def endpoints_after(self, accelerator):
+        """The sessions after a failed request. The network may be down: a hidden session must still be found."""
+        for _ in range(20):
+            try:
+                return self.cli.endpoints(accelerator)
+            except RuntimeError:
+                self.sleep(30)
+        self.tell("WARNING: could not list the sessions after a request; check for a hidden session in Colab")
+        return self.cli.endpoints(accelerator)
 
     def pause(self):
         """Seconds still to wait after the last refused request, also across restarts of this script."""
