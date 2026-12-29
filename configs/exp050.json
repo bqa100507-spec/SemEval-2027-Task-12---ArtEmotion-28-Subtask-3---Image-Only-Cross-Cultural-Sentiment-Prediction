@@ -1,0 +1,137 @@
+{
+ "experiment": "EXP-050",
+ "title": "V2 branch only: more views of the same V2-8B, a linear head closer to the metric, seven looks",
+ "owner_approval": "2026-12-29",
+ "parent": "EXP-049 closure a1ece4a",
+ "deadlines": {
+  "kaggle": "2027-01-02",
+  "close": "2027-01-05",
+  "rule": "if the Kaggle job has not finished by 2 January the decision uses T2 alone; not decided by 5 January means NO_CHANGE and EXP-046 ABC stays"
+ },
+ "images": 1656,
+ "chunk_images": 64,
+ "encoder": {
+  "model": "Qwen/Qwen3-VL-Embedding-8B",
+  "revision": "2c4565515e0f265c6511776e7193b22c0968ddc7",
+  "min_pixels": 4096,
+  "max_pixels": 262144,
+  "max_length": 8192,
+  "dtype": "float16",
+  "attention": "sdpa",
+  "batch": 4,
+  "placement": "two_gpu",
+  "instruction": "Represent the emotion a viewer would feel looking at this artwork."
+ },
+ "gate": {
+  "images": 64,
+  "tolerance": 0.001
+ },
+ "T1": {
+  "depths": [
+   50,
+   75,
+   100
+  ],
+  "views": [
+   "50_last",
+   "50_image",
+   "75_last",
+   "75_image",
+   "100_last",
+   "100_image"
+  ],
+  "ridge_factors": [
+   0.25,
+   0.5,
+   1,
+   2
+  ]
+ },
+ "T2": {
+  "painting_weights": [
+   false,
+   true
+  ],
+  "lambdas": [
+   0,
+   0.1,
+   0.3,
+   1
+  ],
+  "pearson_epsilon": 0.01
+ },
+ "T3": {
+  "crop_share": 0.8,
+  "looks": [
+   "original",
+   "flip",
+   "top_left",
+   "top_right",
+   "bottom_left",
+   "bottom_right",
+   "centre"
+  ]
+ },
+ "inner_folds": 4,
+ "inner_seed": 205001,
+ "rows": [
+  "T1",
+  "T2",
+  "T3",
+  "T12",
+  "T13",
+  "T23",
+  "T123"
+ ],
+ "final_weights": {
+  "K1": 0.8,
+  "C6": 0.2
+ },
+ "test_like_excluded": [
+  "English",
+  "Arabic",
+  "Chinese"
+ ],
+ "threads": 2,
+ "decision": {
+  "reference": "ABC",
+  "minimum_fold_wins": 4,
+  "maximum_log_loss_delta": 0.003,
+  "tie_tolerance": 0.0005,
+  "tie_order": [
+   "T2",
+   "T3",
+   "T1",
+   "T23",
+   "T12",
+   "T13",
+   "T123"
+  ],
+  "bootstrap_seed": 205003,
+  "bootstrap_draws": 20000,
+  "trim_fraction": 0.05
+ },
+ "development_stop": 0.02,
+ "disclosure": {
+  "probe": "29 December probe: linear n >= 1 sub5 heads, 4-fold CV inside the training paintings of P2 fold 1 only. A stronger ridge lowered held-out Contrast for V2-8B, V27 and V32; the best factor was 1 for V2-8B, 0.5 for V27 and 0.25 for V32",
+  "K1r": "EXP-043 K1r already chose the ridge factor of the current V2-8B head by inner 4-fold CV from {0.25, 0.5, 1, 2, 4} (n >= 5 head): filtered -0.000681 [-0.001884, +0.000502], 0/5 fold wins. T1 is kept because its five other views were never tested on V2-8B"
+ },
+ "frozen_before_scoring": {
+  "T1_choice": "among all six views, the current 100_last included, and all four factors; the ridge factor multiplies every penalty of the head (1/reference_c); scores are the filtered Contrast of the pooled held-out n >= 5 pairs of the linear head",
+  "original_feature": "100_last of the original look is the sealed V2 feature everywhere (the live copy is checked against it with the gate tolerance)",
+  "ties": "exact ties only; T1: factor closest to 1 on the log scale, then the listed view, then the listed factor; T2: smaller lambda, then painting weights off",
+  "T2_weights": "total weight per painting equal over the training paintings, rescaled to the total number of votes; low-count pairs keep their share inside the painting; the ridge is computed from the original number of votes",
+  "T2_pearson": "src/st3/contrast.py PaintingPearson with the EXP-004 epsilon on n >= 5 cells; it is 1 minus the painting-balanced mean correlation; the painting weights do not change it",
+  "T2_convergence": "lambda > 0 starts at the lambda = 0 solution of the same weights and uses the two L-BFGS stages of EXP-046; an end point above the gradient limit is kept and recorded",
+  "T2_blocks": "the T2 option is chosen separately for the original block, the view block (after the view and factor, with that factor in the ridge) and the looks block",
+  "inner_choices": "made on the training paintings of each outer fold (seed inner_seed + fold); the inner fits of the neighborhood bank use the choice of their outer fold, as in EXP-048 and EXP-049",
+  "crops": "rounded to whole pixels on the RGB picture before the unchanged V2 processor; flip is left-right",
+  "tie_scope": "ties are resolved among passing rows",
+  "nested_rule": "the 4-win minimum and the bootstrap bound also apply on four folds; no passing row counts as a zero held-out delta"
+ },
+ "inputs": {
+  "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+  "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733",
+  "v2_features_sha256": "5dddf2dfb071c7ddea640e29125756b7680753402a0a14a132791b1e2de5185a"
+ }
+}
