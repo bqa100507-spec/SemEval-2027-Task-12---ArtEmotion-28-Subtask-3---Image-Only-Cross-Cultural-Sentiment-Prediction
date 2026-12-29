@@ -1,0 +1,70 @@
+{
+ "label": "NOT_FOR_SUBMISSION",
+ "fitted_after_evaluation_filter": false,
+ "exclusion_checked_again": {
+  "checked": 1658,
+  "external_kept": 20000,
+  "left": 0
+ },
+ "v2": {
+  "model": "Qwen/Qwen3-VL-Embedding-8B",
+  "revision": "2c4565515e0f265c6511776e7193b22c0968ddc7",
+  "batch": 16
+ },
+ "fit": {
+  "paintings": 20000,
+  "held_out": 4000,
+  "english": {
+   "votes": 95182,
+   "penalty": 1e-05,
+   "held_out_loss": {
+    "0.001": 1.657805452945043,
+    "0.0003": 1.6298372971487198,
+    "0.0001": 1.6179013818019758,
+    "3e-05": 1.6121176716611183,
+    "1e-05": 1.6111475025003357,
+    "3e-06": 1.6156793746758893,
+    "1e-06": 1.6278505590514538
+   },
+   "held_out_loss_of_the_vote_shares": 1.8586443152480125,
+   "iterations": 471,
+   "max_abs_gradient": 6.19097998361944e-06
+  },
+  "arabic": {
+   "votes": 81586,
+   "penalty": 1e-05,
+   "held_out_loss": {
+    "0.001": 1.6057760586708028,
+    "0.0003": 1.5759860010916305,
+    "0.0001": 1.5645279075671643,
+    "3e-05": 1.5595705240761621,
+    "1e-05": 1.5593259984397745,
+    "3e-06": 1.5649364080309975,
+    "1e-06": 1.5781272815849003
+   },
+   "held_out_loss_of_the_vote_shares": 1.7824002900476472,
+   "iterations": 447,
+   "max_abs_gradient": 2.0492125128125885e-05
+  },
+  "chinese": {
+   "votes": 103689,
+   "penalty": 1e-05,
+   "held_out_loss": {
+    "0.001": 1.365734768536816,
+    "0.0003": 1.3327824323556932,
+    "0.0001": 1.318626575596223,
+    "3e-05": 1.311449924529619,
+    "1e-05": 1.3091626567818568,
+    "3e-06": 1.3114487463812965,
+    "1e-06": 1.3201889669378168
+   },
+   "held_out_loss_of_the_vote_shares": 1.5927227051741577,
+   "iterations": 412,
+   "max_abs_gradient": 4.103029381613856e-06
+  }
+ },
+ "files": {
+  "model_NOT_FOR_SUBMISSION.npz": "b490df96f091c85140dfae96997500725fc8a816e9762f5060633554a36667a6",
+  "phi.npz": "d95b8092648534af898f7266e3cf38069070cb9c7c76fed31ee6592af885bfff"
+ }
+}
