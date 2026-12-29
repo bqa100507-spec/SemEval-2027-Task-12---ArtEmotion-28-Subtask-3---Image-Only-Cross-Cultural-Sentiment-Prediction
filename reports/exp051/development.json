@@ -1,0 +1,93 @@
+{
+  "used_for_selection": false,
+  "replay": {
+    "final": {
+      "rows": 849,
+      "rows_differing": 0,
+      "max_abs_difference": 0.0
+    }
+  },
+  "scores": {
+    "ABC": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "N": {
+      "full": {
+        "cultural_contrast": 0.4948488610728634,
+        "log_loss": 0.7190017171829447
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4813281341474257,
+        "log_loss": 0.7397616145104581
+      }
+    },
+    "E": {
+      "full": {
+        "cultural_contrast": 0.4973307485890668,
+        "log_loss": 0.7169371579440522
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4844453242924014,
+        "log_loss": 0.7377040387083739
+      }
+    },
+    "M": {
+      "full": {
+        "cultural_contrast": 0.49163591128112955,
+        "log_loss": 0.7193519363119899
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48244968266915245,
+        "log_loss": 0.7398351808998775
+      }
+    },
+    "NE": {
+      "full": {
+        "cultural_contrast": 0.4987188816721789,
+        "log_loss": 0.7165071295225821
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4858205881166826,
+        "log_loss": 0.7371821223364782
+      }
+    },
+    "NM": {
+      "full": {
+        "cultural_contrast": 0.49387912071129136,
+        "log_loss": 0.7192349135509538
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48213760084119445,
+        "log_loss": 0.739967280663288
+      }
+    },
+    "EM": {
+      "full": {
+        "cultural_contrast": 0.49490175226533367,
+        "log_loss": 0.7168820231397375
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48611059674707313,
+        "log_loss": 0.7372991591347681
+      }
+    },
+    "NEM": {
+      "full": {
+        "cultural_contrast": 0.49748971328541136,
+        "log_loss": 0.7167604193641091
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48644906546281735,
+        "log_loss": 0.7374190783382899
+      }
+    }
+  },
+  "stop_and_look_for_a_bug": false
+}

@@ -1,0 +1,17 @@
+{
+  "experiment": "EXP-051",
+  "stage": "score",
+  "source": "891c3b9",
+  "config_sha256": "90700feaea0923dbf0e500fc5522bbdc15035ace1991ed4fdbf82b6273060330",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "numpy": "2.2.6",
+  "seconds": 2536.4428226947784,
+  "files": {
+    "development.csv": "1e8f82417605eb5fbde60b49b0ae2e87d148cb284ccc48c475eab6807ac212b6",
+    "development.json": "1f99d75ce423a18947f8ea364edbe69f06ea71705cad76633b458ad06f7d49a5",
+    "k1.csv": "8e7f5b78342165f933c2efb57671437949aec558c1207dfdd1121f7a34c99cb4",
+    "p2.json": "8b4efdd58af3246c273a6e6f3d03dc426070a59a2ac5edf6906ab64841d2bd91",
+    "painting_contrast.csv": "0435dcc8d4cad421f9f813faca35e369cf554b30abbb833993f7de87bb807296",
+    "rows.csv": "a025e6f376c37365112bfcff8579e47af9bd0a2e6579ec8eb68c212e66528f71"
+  }
+}
