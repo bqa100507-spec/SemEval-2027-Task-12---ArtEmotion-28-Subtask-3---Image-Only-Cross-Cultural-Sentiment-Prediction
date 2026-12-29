@@ -25,6 +25,8 @@ WORK = "/tmp/job"
 BUNDLE, VOLUME, DATA = "exp051_bundle", "m-gpux-exp051-outputs", "exp051-art"
 CPU = {"gpu": "none", "cpu": 8, "memory": 16384, "apt": ["curl"], "pip": ["pandas==2.2.3", "Pillow==11.2.1"]}
 TASKS = {"prepare": CPU | {"command": "scripts/exp051_prepare.py", "timeout": "100m"}}
+RETRY = 3 * 3600
+QUOTA = "Quota exceeded"
 CODE = ("configs/exp051.json", "configs/exp045.json", "scripts", "src")
 
 
@@ -50,9 +52,13 @@ def build(task, repo, extra=None):
     (repo / "mgpux.toml").write_text(toml(task, repo), encoding="utf-8", newline="\n")
 
 
+class Quota(RuntimeError):
+    """Google Drive refused the file for now."""
+
+
 def fetch(run, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    done = subprocess.run([str(CLI), "volume", "get", "--env", "main", VOLUME, f"{run}/0", str(folder)],
+    done = subprocess.run([str(CLI), "volume", "get", "--env", "main", VOLUME, "--force", f"{run}/0", str(folder)],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
     if done.returncode:
         raise RuntimeError(f"the download failed: {(done.stderr or done.stdout)[-400:]}")
@@ -72,9 +78,15 @@ def run(task, folder, say, poll=60):
             break
     lines = hub("logs", id=started["id"])["lines"]
     (folder / f"modal_{task}.log").write_text("\n".join(lines), encoding="utf-8")
-    if state["status"] != "done" or any(r.get("exit_code") for r in state["results"]):
-        raise RuntimeError(f"{task}: {state['status']}; see modal_{task}.log")
-    fetch(state["mgpux_run_id"], folder / "modal" / task)
+    failed = state["status"] != "done" or any(r.get("exit_code") for r in state["results"])
+    try:
+        fetch(state["mgpux_run_id"], folder / "modal" / (f"{task}_partial" if failed else task))
+    except RuntimeError as error:
+        if not failed:
+            raise
+        say(f"{task}: nothing to fetch: {str(error)[:120]}")
+    if failed:
+        raise (Quota if QUOTA in "\n".join(lines) else RuntimeError)(f"{task}: failed; see modal_{task}.log")
     say(f"{task}: finished; {state.get('reported_gpus')}, {state.get('elapsed_s')} s, "
         f"about {state.get('cost_estimate') or 0:.2f} USD")
 
@@ -85,6 +97,7 @@ def main():
     p.add_argument("task", choices=TASKS)
     p.add_argument("--folder", type=Path, default=ROOT.parents[1] / "exp051")
     p.add_argument("--repo", type=Path, default=ROOT.parents[1] / "exp049/review", help="The folder the hub reads")
+    p.add_argument("--retry-quota-until", help="YYYY-MM-DDTHH:MM; again every 3 hours after a Drive quota refusal only")
     p.add_argument("--data", type=Path, help="Extra input folder, uploaded as data/")
     args = p.parse_args()
 
@@ -99,11 +112,19 @@ def main():
         say(f"{args.task}: {upload['file_count']} files, {upload['size_bytes'] / 1e6:.0f} MB, warnings {upload['warnings']}; "
             f"at most {price['cost_estimate']:.2f} of {price['spendable']:.2f} USD, allowed: {price['allowed']}")
     else:
-        try:
-            run(args.task, args.folder, say)
-        except Exception as error:  # noqa: BLE001
-            say(f"STOPPED: {error}")
-            raise SystemExit(2) from None
+        until = time.mktime(time.strptime(args.retry_quota_until, "%Y-%m-%dT%H:%M")) if args.retry_quota_until else 0
+        while True:
+            try:
+                return run(args.task, args.folder, say)
+            except Quota:
+                if time.time() + RETRY > until:
+                    say("STOPPED: Google Drive still refuses the file; no more tries")
+                    raise SystemExit(3) from None
+                say("Google Drive refuses the file; next try in 3 hours")
+                time.sleep(RETRY)
+            except Exception as error:  # noqa: BLE001
+                say(f"STOPPED: {error}")
+                raise SystemExit(2) from None
 
 
 if __name__ == "__main__":

@@ -186,6 +186,7 @@ def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
     prepare.prepare({"external": {"source": source}}, art, out, tmp_path / "local", 1, lambda: None, fetch)
     fields = pd.read_csv(out / "fields.csv")
     assert fields.painting.tolist() == ["a_0", "a_1", "a_2", "a_3"] and "emotion" not in fields
+    assert "emotion" not in pd.read_csv(out / "annotated.csv")
     assert not {"awe", "fear"} & set((out / "fields.csv").read_text().replace(",", "\n").split())
     assert pd.read_csv(out / "no_picture.csv").painting.tolist() == ["missing"]
     votes = pd.read_csv(art / "votes.csv.gz")

@@ -82,12 +82,17 @@ def members(archive):
     return out
 
 
-def catalogue(annotations, pictures):
-    """One row per painting name (its first style with a picture), with fields only: no emotion is used."""
-    rows = annotations.groupby(["painting", "art_style"]).agg(
+def fields_of(annotations):
+    """One row per painting and style: its original splits and annotation counts. No emotion is used."""
+    return annotations.groupby(["painting", "art_style"]).agg(
         splits=("split", lambda s: "+".join(sorted(set(s)))),
         **{f"n_{l}": ("language", lambda s, l=l: int(s.eq(l).sum())) for l in ("english", "arabic", "chinese")}
     ).reset_index()
+
+
+def catalogue(annotations, pictures):
+    """``fields_of`` with a picture for every painting name (its first style that has one)."""
+    rows = fields_of(annotations)
     loose = {(s, normalize_name(n)): m for (s, n), m in pictures.items()}
     rows["member"] = [pictures.get((s, p)) or loose.get((s, normalize_name(p))) for s, p in zip(rows.art_style, rows.painting)]
     found = rows.dropna(subset=["member"]).drop_duplicates("painting").sort_values("painting", ignore_index=True)
@@ -143,7 +148,10 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
             raise RuntimeError(f"{copy.name} is incomplete")
         files[kind] = copy
         say(f"{copy.name}: {copy.stat().st_size / 1e9:.2f} GB")
-    annotations = pd.read_csv(files["annotations"], usecols=["art_style", "emotion", "language", "painting", "split"])
+        if kind == "annotations":  # the split check does not wait for the pictures
+            annotations = pd.read_csv(copy, usecols=["art_style", "emotion", "language", "painting", "split"])
+            fields_of(annotations).to_csv(output / "annotated.csv", index=False)
+            say(f"annotated.csv: {annotations.painting.nunique()} paintings")
     with zipfile.ZipFile(files["images"]) as archive:
         found, rows = catalogue(annotations, members(archive))
     say(f"{rows.painting.nunique()} annotated paintings, {len(found)} with a picture")
