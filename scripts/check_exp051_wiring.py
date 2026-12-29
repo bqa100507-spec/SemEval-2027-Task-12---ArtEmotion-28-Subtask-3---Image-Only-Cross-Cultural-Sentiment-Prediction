@@ -175,7 +175,8 @@ def main():
                                 for l in ("english", "arabic", "chinese")},
                   "development": r46.science.development_scores(r45.dev_gold(ctx), {"stored": pick("NE"), "this_run": frame[
                       submission.COLUMNS]}, ctx.config["test_like_excluded"]),
-                  "scale": receipt["scale_choice"]["scale"], "found": receipt["evaluation_filter"]["found_by_name_or_image"]}
+                  "scale": receipt["scale_choice"]["scale"], "found": receipt["evaluation_filter"]["found_by_name"],
+                  "filter": receipt["evaluation_filter"]}
         passed = checks["found"] == 0 and (checks["rows_differing"] == 0 if args.fitted else True)
     else:
         alias = read(args.rehearsal / "rehearsal.json")["names"]

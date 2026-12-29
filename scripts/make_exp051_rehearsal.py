@@ -37,6 +37,8 @@ def pick(args):
     table = pd.read_csv(args.table, keep_default_na=False)
     fields = pd.read_csv(args.fields, keep_default_na=False).set_index("id")
     kept = table[table.reason.eq("") & table.painting.map(str.isascii)]  # the picture files of other names differ
+    if args.not_from:  # a repeated rehearsal needs paintings that did not shape the limit
+        kept = kept[~kept.painting.isin(set(pd.read_csv(args.not_from, keep_default_na=False).painting))]
     chosen = kept.iloc[np.random.default_rng(spec["seed"]).choice(len(kept), spec["external_paintings"], replace=False)]
     kinds = [k for k, n in spec["kinds"].items() for _ in range(n)]
     args.output.mkdir(parents=True)
@@ -166,7 +168,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("command", choices=("pick", "fetch", "build", "check"))
     p.add_argument("--output", type=Path, required=True, help="The rehearsal folder")
-    for option in ("table", "fields", "base", "downloads", "reference", "replay"):
+    for option in ("table", "fields", "base", "downloads", "reference", "replay", "not-from"):
         p.add_argument(f"--{option}", type=Path)
     p.add_argument("--hours", type=float)
     a = p.parse_args()

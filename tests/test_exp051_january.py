@@ -21,7 +21,8 @@ import deploy_exp051 as deploy  # noqa: E402
 from st3 import exp051_external as external  # noqa: E402
 from st3 import exp051_january as january  # noqa: E402
 
-LIMIT = json.loads((ROOT / "configs/exp051.json").read_text(encoding="utf-8"))["external"]["near_duplicate_clip_cosine"]
+CONFIG = json.loads((ROOT / "configs/exp051.json").read_text(encoding="utf-8"))
+LIMIT = CONFIG["january"]["evaluation_clip_cosine"]
 
 
 def picture(rng, size=96):
@@ -127,6 +128,27 @@ def test_the_model_is_fitted_after_the_filter_and_on_the_kept_paintings(fake, tm
     fitted, receipt, _ = deploy.fit_after_filter(tmp_path, tmp_path, {}, cfg, inputs, test_clip, tmp_path, {}, True)
     assert fitted.weights.shape == (3, 8, 4) and (tmp_path / deploy.FITTED).is_file() and order == [True] and receipt["fitted_after_evaluation_filter"]
     assert json.loads((tmp_path / deploy.FILTER).read_text())["rehearsal"] is True
+
+
+def test_a_copy_between_the_two_limits_is_removed_and_train_paintings_keep_the_earlier_limit(tmp_path, monkeypatch):
+    """Rehearsal 1 missed a copy at cosine 0.8904. A training picture at that cosine must not stop NE."""
+    basis = np.eye(8, dtype=np.float32)
+    near = lambda i, j, c: c * basis[i] + (1 - c * c) ** .5 * basis[j]  # noqa: E731
+    names, clip = ["a", "b", "c"], np.stack([near(0, 5, .8904), near(1, 6, .8904), basis[2]])
+    votes = pd.DataFrame({"painting": names, "language": "english", "emotion": "awe", "votes": 1})
+    inputs = pd.DataFrame({"painting": ["unknown"], "language": ["Korean"], "image": ["x/unknown.jpg"]})
+    test_clip = pd.DataFrame(basis[:1], index=["unknown"])
+    assert CONFIG["external"]["near_duplicate_clip_cosine"] == .9
+    assert january.evaluation_filter(names, clip, inputs, test_clip, .9)[0].all()  # the miss
+    monkeypatch.setattr(deploy, "load_external", lambda *a: (np.array(names), np.zeros((3, 4), np.float16), clip, votes))
+    np.savez(tmp_path / "competition_clip.npz", names=np.array(["train"]), values=basis[1:2])
+    used = []
+    blank = np.zeros((3, 8, 4))
+    monkeypatch.setattr(deploy.model, "fit_external", lambda features, *_: (used.extend(features.index), (
+        deploy.model.ExternalModel((), blank, blank[..., 0], np.zeros(24), np.ones(24)),
+        {l: {"penalty": 1} for l in ("english", "arabic", "chinese")}))[1])
+    _, _, counts = deploy.fit_after_filter(tmp_path, tmp_path, {}, CONFIG, inputs, test_clip, tmp_path, {}, True)
+    assert used == ["b", "c"] and counts["found_by_image"] == 1 and counts["found_by_image_at_the_earlier_limit"] == 0
 
 
 @pytest.mark.parametrize("name", ["model_NOT_FOR_SUBMISSION.npz", "phi.npz", "model.npz"])

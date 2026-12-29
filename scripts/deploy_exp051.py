@@ -89,12 +89,14 @@ def test_features(inference, inputs):
 
 def fit_after_filter(package, folder, meta, cfg, inputs, clip, output, seconds, rehearsal):
     """Filter -> receipt -> external model. Returns the fresh model and its receipt."""
-    tick, limit = time.time(), cfg["external"]["near_duplicate_clip_cosine"]
+    tick, limit = time.time(), cfg["january"]["evaluation_clip_cosine"]
+    earlier = cfg["external"]["near_duplicate_clip_cosine"]  # the limit that cleaned the external data of train and validation
     names, v2, external_clip, votes = load_external(folder, meta)
     seconds["read_external"], tick = time.time() - tick, time.time()
     keep, removed, found, counts = january.evaluation_filter(names, external_clip, inputs, clip, limit)
+    counts["found_by_image_at_the_earlier_limit"] = int((found.cosine >= earlier).sum())
     with np.load(package / "competition_clip.npz") as z:  # the train and validation paintings were removed earlier
-        again = external.exclude(names[keep], external_clip[keep], z["names"].tolist(), z["values"], limit)
+        again = external.exclude(names[keep], external_clip[keep], z["names"].tolist(), z["values"], earlier)
     if again.reason.ne("").any():
         raise RuntimeError("STOP: a competition painting is in the external data")
     seconds["evaluation_filter"] = time.time() - tick
@@ -104,7 +106,8 @@ def fit_after_filter(package, folder, meta, cfg, inputs, clip, output, seconds, 
                                      "competition_paintings_left": 0,
                                      "files": {n: sha(output / n) for n in (REMOVED, FOUND)}})
     log("EVALUATION FILTER: " + ", ".join(f"{k} {counts[k]}" for k in (
-        "evaluation_paintings", "found_by_name", "found_by_image", "found_by_both", "not_in_the_external_data")))
+        "evaluation_paintings", "found_by_name", "found_by_image", "found_by_both", "not_in_the_external_data",
+        "found_by_image_at_the_earlier_limit")))
     log(f"External paintings: {counts['removed_external']}; evaluation paintings left: 0")
     if not counts["found_by_name_or_image"]:
         log("WARNING: no evaluation painting was found in the external data. About 80% of the earlier competition "

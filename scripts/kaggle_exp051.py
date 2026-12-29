@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EXP-051 January package on Kaggle: private datasets and the rehearsal run.
 
-    upload | upload-test | push | poll
+    upload | upload-test | update-package | update-test | push | poll
 
 Everything is private. The committed notebook stays unchanged: only the pushed copy gets ``AUTHORIZE_RUN = True`` and
 ``REHEARSAL = True``. The CLI signs in by itself; no credential is read or printed. State:
@@ -10,11 +10,13 @@ submits to Codabench, and the EXP-046 dataset is only attached.
 """
 
 import argparse
+import hashlib
 import re
 import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +28,22 @@ from st3.exp036_io import read, sha, write  # noqa: E402
 
 DATASET, TEST, KERNEL = "exp051-january", "st3-rehearsal-exp051", "exp051-january-rehearsal"
 BASE, ABC = "exp037-inputs", "exp046-january"
+CONFIG = ROOT / "configs/exp051.json"
+
+
+def rehearsal_folder():
+    run = read(CONFIG)["january"]["rehearsal"]["run"]
+    return "rehearsal" if run == 1 else f"rehearsal_{run}"
+
+
+def served(folder, member):
+    """SHA-256 of a downloaded file; the CLI may wrap a single file in a ZIP that holds only this member."""
+    path = next(f for f in folder.rglob("*") if f.is_file())
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            if z.namelist() == [member]:
+                return hashlib.sha256(z.read(member)).hexdigest()
+    return sha(path)
 
 
 class Run:
@@ -48,6 +66,34 @@ class Run:
             raise CliError(answer[-800:])
         self.save(**{key: {"ref": ref, "files": {f.name: sha(f) for f in sorted(folder.iterdir())
                                                  if f.name != "dataset-metadata.json"}}})
+        self.wait(ref)
+
+    def update(self, folder, key, member):
+        """A new version of an existing private dataset; done when Kaggle serves the new ``member``."""
+        record = self.state[key]
+        files = {f.name: sha(f) for f in sorted(folder.iterdir()) if f.name != "dataset-metadata.json"}
+        if files == record["files"]:
+            raise SystemExit(f"{record['ref']} already holds these files")
+        write(folder / "dataset-metadata.json", {"title": record["ref"].split("/")[1], "id": record["ref"],
+                                                 "licenses": [{"name": "other"}]})
+        answer = kaggle("datasets", "version", "-p", folder, "-m", f"rehearsal {read(CONFIG)['january']['rehearsal']['run']}",
+                        timeout=7200)
+        if re.search(r"error", answer, re.I):
+            raise CliError(answer[-800:])
+        self.save(**{key: {"ref": record["ref"], "files": files,
+                           "history": [*record.get("history", []), {"files": record["files"], "note": "replaced"}]}})
+        self.wait(record["ref"])
+        for _ in range(60):
+            target = self.folder / f"january/served_{key}"
+            shutil.rmtree(target, ignore_errors=True)
+            kaggle("datasets", "download", record["ref"], "-f", member, "-p", target, timeout=1800)
+            if served(target, member) == files[member]:
+                return log(f"{record['ref']} serves the new {member}")
+            time.sleep(30)
+        raise CliError(f"{record['ref']} still serves another {member}")
+
+    @staticmethod
+    def wait(ref):
         for _ in range(180):
             time.sleep(10)
             try:
@@ -57,23 +103,36 @@ class Run:
                 pass
         raise CliError(f"{ref} is not ready")
 
-    def upload(self):
+    def checked_package(self):
         folder, receipt = self.folder / "january/exp051_january", read(self.folder / "january/exp051_january.json")
         for name, digest in (receipt["external_files"] | {"exp051_january.b64": receipt["b64_sha256"]}).items():
             if sha(folder / name) != digest:
                 raise SystemExit(f"{name} differs from its receipt; nothing was uploaded")
-        self.create(DATASET, folder, "dataset")
+        return folder
+
+    def upload(self):
+        self.create(DATASET, self.checked_package(), "dataset")
+
+    def update_package(self):
+        self.update(self.checked_package(), "dataset", "exp051_january.b64")
 
     def upload_test(self):
+        self.create(TEST, self.test_folder(), "test")
+
+    def update_test(self):
+        self.update(self.test_folder(), "test", "january_inputs.zip")
+
+    def test_folder(self):
         folder = self.folder / "january/test_dataset"
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-        shutil.copy2(self.folder / "rehearsal/january_inputs.zip", folder)
-        self.create(TEST, folder, "test")
+        shutil.copy2(self.folder / f"{rehearsal_folder()}/january_inputs.zip", folder)
+        return folder
 
     def push(self):
-        if self.state.get("kernel"):
-            raise SystemExit("The rehearsal was already pushed; a new run needs a new approval")
+        done = [*self.state.get("earlier_kernels", []), *([self.state["kernel"]] if self.state.get("kernel") else [])]
+        if len(done) != read(CONFIG)["january"]["rehearsal"]["run"] - 1 or any(k["state"] in ("PUSHED", "QUEUED", "RUNNING") for k in done):
+            raise SystemExit("This rehearsal was already pushed; a new run needs a new approval")
         folder, ref = self.folder / "january/kernel", f"{self.user}/{KERNEL}"
         folder.mkdir(exist_ok=True)
         text = authorized((ROOT / "notebooks" / NAME).read_text(encoding="utf-8"))
@@ -87,7 +146,7 @@ class Run:
             "dataset_sources": [f"{self.user}/{n}" for n in (BASE, ABC, DATASET, TEST)], "competition_sources": [],
             "kernel_sources": [], "model_sources": []})
         version = pushed_version(kaggle("kernels", "push", "-p", folder, "--accelerator", ACCELERATOR))
-        self.save(kernel={"ref": ref, "version": version, "pushed": time.time(), "state": "PUSHED"})
+        self.save(earlier_kernels=done, kernel={"ref": ref, "version": version, "pushed": time.time(), "state": "PUSHED"})
         log(f"{ref} version {version} pushed")
 
     def poll(self, minutes):
@@ -116,7 +175,7 @@ class Run:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=("upload", "upload-test", "push", "poll"))
+    p.add_argument("command", choices=("upload", "upload-test", "update-package", "update-test", "push", "poll"))
     p.add_argument("--folder", type=Path, default=ROOT.parents[1] / "exp051")
     p.add_argument("--minutes", type=float, default=5)
     args = p.parse_args()
