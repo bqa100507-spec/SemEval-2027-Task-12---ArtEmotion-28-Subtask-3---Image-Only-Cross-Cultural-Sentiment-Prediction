@@ -16,7 +16,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import exp051_embed as embed  # noqa: E402
 import exp051_prepare as prepare  # noqa: E402
+import exp051_votes as votes_job  # noqa: E402
 from st3 import exp050 as plan50  # noqa: E402
 from st3 import exp051 as plan  # noqa: E402
 from st3 import exp051_external as external  # noqa: E402
@@ -289,3 +291,71 @@ def test_the_five_block_similarity_is_the_mean_of_five_cosines():
 def test_the_smaller_scale_wins_a_tie():
     assert model.choose_scale({0: .4, .5: .4, 1: .39, 2: .4}) == 0
     assert model.choose_scale({0: .4, .5: .41, 1: .41, 2: .3}) == .5
+
+
+# GPU job: chunks and picture access (the encoders are checked by the gate on the GPU).
+
+def test_chunks_are_sealed_and_belong_to_their_ids(tmp_path):
+    parts = embed.chunks([9, 3, 7, 1, 5], 2)
+    assert parts == [[1, 3], [5, 7], [9]]
+    values, identity = pictures(2, 4, 32), {"batch": 4}
+    assert not embed.finished(tmp_path, parts[0], identity)
+    embed.store(tmp_path, parts[0], values, identity)
+    assert embed.finished(tmp_path, parts[0], identity)
+    assert not embed.finished(tmp_path, [1, 4], identity) and not embed.finished(tmp_path, parts[0], {"batch": 8})
+    path = tmp_path / f"{embed.chunk_name(parts[0])}.npy"
+    assert np.abs(np.load(path).astype(np.float32) - values).max() < 1e-3
+    path.write_bytes(path.read_bytes()[:-1] + b"x")
+    assert not embed.finished(tmp_path, parts[0], identity)
+    with pytest.raises(ValueError):
+        embed.store(tmp_path, parts[1], values * 2, identity)
+    with pytest.raises(ValueError):
+        embed.chunks([1, 1], 2)
+
+
+def test_shards_return_the_picture_of_an_id(tmp_path):
+    for number in (3, 1002):
+        data = io.BytesIO()
+        Image.new("RGB", (64, 32 * (number % 5 + 1)), (number % 255, 0, 0)).save(data, "JPEG")
+        with tarfile.open(tmp_path / f"shard_{number // 1000:03d}.tar", "w") as tar:
+            info = tarfile.TarInfo(f"{number:06d}.jpg")
+            info.size = len(data.getvalue())
+            tar.addfile(info, io.BytesIO(data.getvalue()))
+    shards = embed.Shards(tmp_path)
+    assert embed.rgb(shards[3]).size == (64, 128) and embed.rgb(shards[1002]).size == (64, 96)
+
+
+# Rows with E and M.
+
+def test_rows_use_their_own_heads_and_space(world):
+    train, inner, outer, visual = world
+    rng = np.random.default_rng(2)
+    phi = pd.DataFrame(rng.normal(size=(len(visual), 24)), index=visual.index)
+    space = model.five_block_space(visual, phi)
+    same = [f.assign(**dict(zip(plan.E_COLUMNS, f[plan50.block_columns(plan50.ORIGINAL, False)].to_numpy().T)))
+            for f in (inner, outer)]
+    out = {r: plan.corrected(train, *same, visual, ABC, CONFIG, r, space).p_positive.to_numpy()
+           for r in ("ABC", *CONFIG["rows"])}
+    old = plan50.corrected(train, inner, outer, visual, ABC, "ABC").p_positive.to_numpy()
+    assert np.array_equal(out["ABC"], old)
+    for with_e, without in (("E", "ABC"), ("NE", "N"), ("EM", "M"), ("NEM", "NM")):
+        assert np.array_equal(out[with_e], out[without])  # equal heads (scale 0) give the row without E
+    assert len({tuple(out[r]) for r in ("ABC", "N", "M", "NM")}) == 4
+    other = [f.assign(E_linear=.5) for f in same]
+    assert not np.array_equal(plan.corrected(train, *other, visual, ABC, CONFIG, "E").p_positive.to_numpy(), old)
+    assert np.array_equal(plan.corrected(train, *other, visual, ABC, CONFIG, "ABC").p_positive.to_numpy(), old)
+    with pytest.raises(ValueError):
+        plan.corrected(train, *same, visual, ABC, CONFIG, "M")
+
+
+def test_the_pilot_gate_needs_a_gain_and_three_folds():
+    assert plan.pilot_gate({"E": (-.001, 4), "M": (.0001, 3)}, CONFIG)["open"]
+    assert not plan.pilot_gate({"E": (.001, 2), "M": (0, 5)}, CONFIG)["open"]
+
+
+def test_only_votes_of_kept_paintings_are_exported(tmp_path):
+    pd.DataFrame([(p, "english", "awe", 1) for p in "abc"], columns=["painting", "language", "emotion", "votes"]).to_csv(
+        tmp_path / "v.csv", index=False)
+    assert votes_job.export(tmp_path / "v.csv", {"a", "b"}, tmp_path / "o.csv") == {
+        "paintings": 2, "rows": 2, "removed_rows": 1}
+    assert pd.read_csv(tmp_path / "o.csv").painting.tolist() == ["a", "b"]

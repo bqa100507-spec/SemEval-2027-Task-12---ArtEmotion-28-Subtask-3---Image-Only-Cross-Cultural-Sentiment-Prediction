@@ -24,7 +24,13 @@ from modal_exp049 import ACCOUNT, CLI, PROJECT, hub  # noqa: E402
 WORK = "/tmp/job"
 BUNDLE, VOLUME, DATA = "exp051_bundle", "m-gpux-exp051-outputs", "exp051-art"
 CPU = {"gpu": "none", "cpu": 8, "memory": 16384, "apt": ["curl"], "pip": ["pandas==2.2.3", "Pillow==11.2.1"]}
-TASKS = {"prepare": CPU | {"command": "scripts/exp051_prepare.py", "timeout": "100m"}}
+GPU = {"cpu": 8, "memory": 32768, "pip": ["numpy==2.2.6"]}
+EMBED = "scripts/exp051_embed.py "
+TASKS = {"prepare": CPU | {"command": "scripts/exp051_prepare.py", "timeout": "100m"},
+         "votes": CPU | {"cpu": 2, "memory": 4096, "command": "scripts/exp051_votes.py", "timeout": "10m"},
+         "clip": GPU | {"command": EMBED + "clip", "gpu": "A10", "timeout": "45m"},
+         "bench_a10": GPU | {"command": EMBED + "bench", "gpu": "A10", "timeout": "25m"},
+         "bench_a100": GPU | {"command": EMBED + "bench", "gpu": "A100-40GB", "timeout": "20m"}}
 RETRY = 3 * 3600
 QUOTA = "Quota exceeded"
 CODE = ("configs/exp051.json", "configs/exp045.json", "scripts", "src")
