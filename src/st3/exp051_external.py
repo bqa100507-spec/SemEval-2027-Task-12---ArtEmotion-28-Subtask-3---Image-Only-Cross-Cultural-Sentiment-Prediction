@@ -14,8 +14,18 @@ import pandas as pd
 RESEARCH = "NOT_FOR_SUBMISSION"
 
 
+def repair(name):
+    """Undo UTF-8 text that was read as Latin-1 and lower-cased (``ba\u0303\xb6cklin`` is ``b\xf6cklin``)."""
+    name = unicodedata.normalize("NFC", name)
+    try:
+        return re.sub("[\xe0-\xf4](?=[\x80-\xbf])", lambda m: m[0].upper(), name).encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return name
+
+
 def normalize_name(name):
     """``Style/Artist_Title-1961(1).jpg`` and ``artist_title-1961`` become the same key."""
+    name = repair(str(name))
     name = re.sub(r"\.(jpe?g|png|webp)$", "", str(name).replace("\\", "/").rsplit("/", 1)[-1], flags=re.I)
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"\(\d+\)\s*$", "", name)).strip("-")
