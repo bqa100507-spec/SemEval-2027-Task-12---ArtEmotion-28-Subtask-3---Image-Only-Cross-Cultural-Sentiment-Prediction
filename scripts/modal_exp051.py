@@ -33,7 +33,7 @@ TASKS = {"prepare": CPU | {"command": "scripts/exp051_prepare.py", "timeout": "1
          "bench_a100": GPU | {"command": EMBED + "bench", "gpu": "A100-40GB", "timeout": "20m"}}
 RETRY = 3 * 3600
 QUOTA = "Quota exceeded"
-CODE = ("configs/exp051.json", "configs/exp045.json", "scripts", "src")
+CODE = ("configs/exp051.json", "configs/exp010.json", "configs/exp045.json", "scripts", "src")
 
 
 def toml(task, repo):

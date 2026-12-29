@@ -17,8 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import exp051_embed as embed  # noqa: E402
+import exp051_exclude as exclusion  # noqa: E402
 import exp051_prepare as prepare  # noqa: E402
 import exp051_votes as votes_job  # noqa: E402
+import fit_exp051_external as fit_job  # noqa: E402
+import modal_exp051 as launcher  # noqa: E402
 from st3 import exp050 as plan50  # noqa: E402
 from st3 import exp051 as plan  # noqa: E402
 from st3 import exp051_external as external  # noqa: E402
@@ -359,3 +362,82 @@ def test_only_votes_of_kept_paintings_are_exported(tmp_path):
     assert votes_job.export(tmp_path / "v.csv", {"a", "b"}, tmp_path / "o.csv") == {
         "paintings": 2, "rows": 2, "removed_rows": 1}
     assert pd.read_csv(tmp_path / "o.csv").painting.tolist() == ["a", "b"]
+
+
+def test_the_pilot_sample_is_fixed():
+    cfg = {"pilot_seed": 205101, "pilot_paintings": 10}
+    ids = list(range(0, 300, 3))
+    got = exclusion.pilot(ids, cfg)
+    assert got == exclusion.pilot(ids[::-1], cfg) and len(set(got)) == 10 and set(got) <= set(ids)
+
+
+def test_the_uploaded_bundle_runs_every_gpu_stage(tmp_path, monkeypatch):
+    """The exact tar, unpacked elsewhere, with a fake encoder: every file the job reads must be in it."""
+    pytest.importorskip("torch")
+    repo, extra, job, art, out = (tmp_path / n for n in ("repo", "extra", "job", "art", "out"))
+    for folder in (repo, extra / "gate", extra / "extra", job, art / "images", out):
+        folder.mkdir(parents=True)
+
+    def picture(number):
+        data = io.BytesIO()
+        Image.new("RGB", (64, 64), (number * 7 % 255, number % 251, 9)).save(data, "JPEG")
+        return data.getvalue()
+
+    def fake(images):
+        x = np.array([[*i.getpixel((3, 3)), 1.] for i in images])
+        return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+    gate = [f"g{i}" for i in range(64)]
+    for i, name in enumerate(gate):
+        (extra / f"gate/{name}.jpg").write_bytes(picture(i))
+    sealed = fake([Image.open(extra / f"gate/{n}.jpg") for n in gate])
+    np.savez(extra / "gate.npz", keys=np.array(gate), v2=sealed, clip=sealed)
+    (extra / "extra/p.jpg").write_bytes(picture(1))
+    (extra / "batch.txt").write_text("8")
+    (extra / "ids.txt").write_text(" ".join(map(str, range(0, 1300, 2))))
+    with tarfile.open(extra / "competition_copies.tar", "w") as tar:
+        info = tarfile.TarInfo("a.jpg")
+        info.size = len(picture(2))
+        tar.addfile(info, io.BytesIO(picture(2)))
+    for shard, ids in ((0, range(1000)), (1, range(1000, 1300))):
+        with tarfile.open(art / f"images/shard_{shard:03d}.tar", "w") as tar:
+            for i in ids:
+                info = tarfile.TarInfo(f"{i:06d}.jpg")
+                info.size = len(picture(i))
+                tar.addfile(info, io.BytesIO(picture(i)))
+        (art / f"images/shard_{shard:03d}.json").write_text(json.dumps({"images": [[i, 64, 64] for i in ids]}))
+    launcher.build("clip", repo, extra)
+    with tarfile.open(repo / launcher.BUNDLE / "job.tar") as tar:
+        tar.extractall(job, filter="data")
+
+    class Fake:
+        def __init__(self, spec, cache):
+            assert spec["model"] and spec["revision"]
+
+        def prepare(self, images):
+            import torch
+            return {"x": torch.tensor(fake(images))}
+
+        def forward(self, inputs):
+            return inputs["x"].numpy()
+
+    monkeypatch.setattr(embed, "ROOT", job)
+    monkeypatch.setattr(embed, "ClipL", Fake)
+    monkeypatch.setattr(embed, "V2", Fake)
+    monkeypatch.setattr(embed, "run_batches", lambda items, batch, shards, prepare, forward, workers: np.concatenate(
+        [forward(b) for b in map(embed.Batches(items, batch, shards, prepare).__getitem__, range(-(-len(items) // batch)))]))
+    monkeypatch.setattr("torch.cuda.get_device_name", lambda: "none")
+    monkeypatch.setattr("torch.cuda.max_memory_allocated", lambda: 0)
+    cfg = embed.config()
+    got = embed.stage_clip(cfg, art, out, job / "data", 0)
+    assert (got["copies"], got["external"]) == (1, 1300) and got["lowest_gate_cosine"] > .9999
+    assert np.load(out / "extra_clip.npz")["names"].tolist() == ["p"]
+    assert set(embed.stage_bench(cfg, art, out, job / "data", 0)["batches"]) == {4, 8, 16, 32}
+    for rank in (0, 1):
+        embed.stage_v2(cfg, art, out, job / "data", 0, rank, 2, lambda: None)
+    order, values, identity = fit_job.load_chunks(art / "v2", list(range(0, 1300, 2)), cfg)
+    assert order == list(range(0, 1300, 2)) and identity["batch"] == 8
+    shards = embed.Shards(art / "images")
+    assert np.abs(values - fake([embed.rgb(shards[i]) for i in order])).max() < 1e-3
+    for value in embed.Shards(art / "images").open.values():
+        value.close()
