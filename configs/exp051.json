@@ -1,0 +1,45 @@
+{
+ "experiment": "EXP-051",
+ "title": "A sharper neighbour correction (N) and an emotion model from external ArtELingo paintings (E features, M neighbours)",
+ "owner_approval": "2026-12-29",
+ "parent": "EXP-050 closure 7bb09ff",
+ "deadlines": {
+  "external": "2027-01-04",
+  "close": "2027-01-05",
+  "rule": "if E and M are not complete by 4 January the decision uses N alone; not decided by 5 January means NO_CHANGE and EXP-046 ABC stays"
+ },
+ "N": {"neighbors": 128, "kernel_temperature": 0.05, "zero_residual_pseudovotes": 5},
+ "ABC_correction": {"neighbors": 64, "kernel_temperature": 0.1, "zero_residual_pseudovotes": 20},
+ "external": {
+  "languages": ["English", "Arabic", "Chinese"],
+  "near_duplicate_clip_cosine": 0.97,
+  "pilot_paintings": 20000,
+  "pilot_seed": 205101,
+  "gate": {"images": 64, "tolerance": 0.001}
+ },
+ "E": {"scales": [0, 0.5, 1, 2], "inner_folds": 4, "inner_seed": 205102},
+ "M": {"similarity": "mean of five cosines: the four ABC blocks and phi"},
+ "pilot_gate": {"rows": ["E", "M"], "filtered_delta_above": 0, "minimum_fold_wins": 3},
+ "rows": ["N", "E", "M", "NE", "NM", "EM", "NEM"],
+ "test_like_excluded": ["English", "Arabic", "Chinese"],
+ "threads": 2,
+ "decision": {
+  "reference": "ABC",
+  "minimum_fold_wins": 4,
+  "maximum_log_loss_delta": 0.003,
+  "tie_tolerance": 0.0005,
+  "tie_order": ["N", "M", "E", "NM", "NE", "EM", "NEM"],
+  "bootstrap_seed": 205103,
+  "bootstrap_draws": 20000,
+  "trim_fraction": 0.05
+ },
+ "development_stop": 0.02,
+ "disclosure": {
+  "N": "the setting comes from an exploration on P2 by the analysis side on 29 December, so its P2 result is not a clean test: (128, 0.05, 5) gave +0.00128 filtered, 4/5 folds, Development +0.00138. Nested searches gave +0.00122 [-0.00025, +0.00272], +0.00062 [-0.00088, +0.00207] and +0.00160 [+0.00015, +0.00303]",
+  "earlier_corrections": "EXP-038, EXP-042 and EXP-047 changes of the correction raised P2 and lowered Development"
+ },
+ "inputs": {
+  "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+  "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733"
+ }
+}
