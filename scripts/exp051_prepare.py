@@ -27,7 +27,6 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 from exp051_external import normalize_name  # noqa: E402
 
 EMOTIONS = ["amusement", "awe", "contentment", "excitement", "anger", "disgust", "fear", "sadness"]
-URL = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
 SHARD = 1000
 _ZIP = {}
 
@@ -65,7 +64,7 @@ def download(source, target):
         return
     part = target.with_suffix(".part")
     subprocess.run(["curl", "-sSL", "--fail", "-C", "-", "--retry", "8", "--retry-all-errors", "--retry-delay", "20",
-                    "-o", str(part), URL + source["drive_id"]], check=True)
+                    "-o", str(part), source["url"]], check=True)
     if part.stat().st_size != source["bytes"]:
         raise RuntimeError(f"{source['name']}: got {part.stat().st_size} bytes instead of {source['bytes']}; "
                            f"it starts with {part.open('rb').read(80)!r}")
@@ -135,7 +134,7 @@ def _shard(job):
     return receipt
 
 
-def prepare(config, art, output, local, workers, commit, fetch=download):
+def prepare(config, art, output, local, workers, commit, fetch=download, competition=()):
     source, tick = config["external"]["source"], time.time()
     for folder in (art / "raw", art / "images", output, local):
         folder.mkdir(parents=True, exist_ok=True)
@@ -163,6 +162,8 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
             say(f"annotated.csv: {annotations.painting.nunique()} paintings")
     with zipfile.ZipFile(files["images"]) as archive:
         found, rows = catalogue(annotations, members(archive))
+        copies = save_competition_copies(archive, competition, output / "competition_copies.tar")
+    say(f"{copies} of {len(competition)} competition paintings are in the archive")
     say(f"{rows.painting.nunique()} annotated paintings, {len(found)} with a picture")
     jobs = [(str(art / f"images/shard_{s // SHARD:03d}.tar"), list(zip(part.id, part.member)))
             for s in range(0, len(found), SHARD) for part in [found.iloc[s:s + SHARD]]]
@@ -185,7 +186,7 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
     rows.loc[~rows.painting.isin(set(found.painting)), ["painting", "art_style"]].to_csv(output / "no_picture.csv", index=False)
     summary = {"annotated_paintings": int(rows.painting.nunique()), "stored": stored, "failed": failed,
                "shards": [{k: r[k] for k in ("shard", "sha256")} for r in receipts], "seconds": time.time() - tick,
-               "annotation_rows": len(annotations), "empty_cells": empty, "rows_per_split": annotations.split.value_counts().to_dict()}
+               "annotation_rows": len(annotations), "competition_copies": copies, "empty_cells": empty, "rows_per_split": annotations.split.value_counts().to_dict()}
     (output / "prepare.json").write_text(json.dumps(summary, indent=1))
     shutil.copyfile(output / "fields.csv", art / "fields.csv")
     commit()
@@ -193,6 +194,21 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
     commit()
     say("done; the ZIP is deleted")
     print("MGPUX_RESULT " + json.dumps({"stored": stored, "failed": len(failed)}), flush=True)
+
+
+def save_competition_copies(archive, names, target):
+    """The archive's own pictures of the given competition paintings, resized like the others, to check the copy."""
+    wanted, saved = {normalize_name(n) for n in names}, set()
+    with tarfile.open(target, "w") as tar:
+        for (_, stem), member in sorted(members(archive).items()):
+            key = normalize_name(stem)
+            if key in wanted and key not in saved:
+                data, _ = shrink(io.BytesIO(archive.read(member)))
+                info = tarfile.TarInfo(f"{key}.jpg")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+                saved.add(key)
+    return len(saved)
 
 
 def volume_commit(names):
@@ -209,5 +225,7 @@ if __name__ == "__main__":
     p.add_argument("--art", type=Path, default=Path("/art"))
     p.add_argument("--workers", type=int, default=os.cpu_count())
     a = p.parse_args()
+    listed = Path(__file__).resolve().parents[1] / "data/competition_names.txt"
     prepare(json.loads((Path(__file__).resolve().parents[1] / "configs/exp051.json").read_text(encoding="utf-8")), a.art,
-            Path(os.environ["MGPUX_OUTPUT_DIR"]), Path("/tmp/exp051"), a.workers, volume_commit(["exp051-art"]))
+            Path(os.environ["MGPUX_OUTPUT_DIR"]), Path("/tmp/exp051"), a.workers, volume_commit(["exp051-art"]),
+            competition=listed.read_text(encoding="utf-8").split("\n"))

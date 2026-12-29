@@ -187,7 +187,9 @@ def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
         shutil.copyfile(tmp_path / part["name"], target)
 
     art, out = tmp_path / "art", tmp_path / "out"
-    prepare.prepare({"external": {"source": source}}, art, out, tmp_path / "local", 1, lambda: None, fetch)
+    prepare.prepare({"external": {"source": source}}, art, out, tmp_path / "local", 1, lambda: None, fetch, ["a_2", "nowhere"])
+    with tarfile.open(out / "competition_copies.tar") as tar:
+        assert tar.getnames() == ["a-2.jpg"]
     fields = pd.read_csv(out / "fields.csv")
     assert fields.painting.tolist() == ["a_0", "a_1", "a_2", "a_3"] and "emotion" not in fields
     assert "emotion" not in pd.read_csv(out / "annotated.csv")

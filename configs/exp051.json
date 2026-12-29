@@ -25,17 +25,18 @@
    "chinese"
   ],
   "source": {
-   "note": "The S3 bucket of the official loading script no longer exists (NoSuchBucket, 2026-12-29). The owner approved the authors' own links in github.com/Vision-CAIR/artelingo on 2026-12-29",
+   "note": "The S3 bucket of the official loading script no longer exists (NoSuchBucket, 2026-12-29). The owner approved the authors' own links in github.com/Vision-CAIR/artelingo on 2026-12-29. Google Drive refused wikiart.zip (id 1vTChp3nU5GQeLkPwotrybpUGUXj12BTK, quota exceeded) from Modal and from the owner's PC. The owner approved the public Kaggle copy kranant/wikiart-dataset, which is not an official source, on 2026-12-29. The ArtGAN and WikiArt.org terms still apply",
    "annotations": {
-    "drive_id": "19LnXvGzxvFBiSwLrD6N9XUpMulPH_D9l",
+    "url": "https://drive.usercontent.google.com/download?export=download&confirm=t&id=19LnXvGzxvFBiSwLrD6N9XUpMulPH_D9l",
     "name": "artelingo_release_lite.csv",
     "bytes": 189347755
    },
    "images": {
-    "drive_id": "1vTChp3nU5GQeLkPwotrybpUGUXj12BTK",
+    "url": "https://www.kaggle.com/api/v1/datasets/download/kranant/wikiart-dataset",
     "name": "wikiart.zip",
-    "bytes": 27301958850
-   }
+    "bytes": 27325970714
+   },
+   "copy_check": "the pictures that share a name with a competition painting are compared with the competition pictures before anything is fitted"
   },
   "stored_images": "resized once to the V2 size (factor 32, 4096 to 262144 pixels, bicubic), JPEG quality 95 without chroma subsampling",
   "near_duplicate_clip_cosine": 0.97,
