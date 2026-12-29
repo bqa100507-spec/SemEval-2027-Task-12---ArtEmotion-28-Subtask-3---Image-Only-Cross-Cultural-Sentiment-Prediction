@@ -73,7 +73,7 @@ def inference_folder(folder, inputs, features, c6, abc):
     return archive
 
 
-def child(fitted, arguments):
+def child(fitted, known, arguments):
     """The packaged program with ``fit_external`` replaced by a stored model. For checks only."""
     script = Path(arguments[0])
     for name in [n for n in sys.modules if n.split(".")[0] == "st3" or n.startswith(("run_exp", "deploy_exp", "package_exp"))]:
@@ -84,9 +84,27 @@ def child(fitted, arguments):
     if Path(program.__file__).resolve() != script.resolve() or not Path(program.model.__file__).is_relative_to(script.parents[1]):
         raise ValueError("The check must run the packaged program")
 
+    class Stored(program.model.ExternalModel):
+        """phi of the P2 run where a feature row is known: it was computed on Windows, and a difference of 1e-15 moves a
+        head's sixth decimal."""
+
+        def phi(self, features):
+            out = super().phi(features)
+            if known:
+                with np.load(Path(known) / "competition_v2.npz") as z, np.load(Path(known) / "external_full/phi.npz") as p:
+                    at = {n: i for i, n in enumerate(z["names"].tolist())}
+                    rows = z["values"][[at[n] for n in p["names"].tolist()]]
+                    table = {r.tobytes(): v for r, v in zip(rows, p["values"])}
+                hits = [(i, table[r.tobytes()]) for i, r in enumerate(np.asarray(features, dtype=rows.dtype)) if r.tobytes() in table]
+                if len(hits) != len(out) or max(np.abs(out[i] - v).max() for i, v in hits) > 1e-12:
+                    raise ValueError("The stored phi does not belong to these features")
+                for i, v in hits:
+                    out[i] = v
+            return out
+
     def stored(features, votes, cfg, languages):
         with np.load(fitted) as z:
-            return program.model.ExternalModel(tuple(languages), *(z[k] for k in ("weights", "intercepts", "mean", "sd"))), {
+            return Stored(tuple(languages), *(z[k] for k in ("weights", "intercepts", "mean", "sd"))), {
                 l: {"penalty": 0, "stored_model": sha(Path(fitted))} for l in languages}
 
     program.model.fit_external = stored
@@ -98,7 +116,7 @@ def deploy(args, package, abc_package, inference, archive, population, name):
     out, config = args.work / f"{name}_out", read(package / "runtime/configs/exp051.json")["january"]
     out.mkdir()
     shutil.copyfile(archive, out / config["fallback"])
-    start = [sys.executable, "-u"] + ([str(Path(__file__).resolve()), "--child", str(args.fitted.resolve())] if args.fitted else [])
+    start = [sys.executable, "-u"] + ([str(Path(__file__).resolve()), "--child", str(args.fitted.resolve()), str(args.phi.resolve()) if args.phi else ""] if args.fitted else [])
     subprocess.run([*start, str(package / "runtime/scripts/deploy_exp051.py"), "--package", str(package),
                     "--external", str(args.package.parent), "--abc-package", str(abc_package), "--inference", str(inference),
                     "--test-csv", str(inference / "st3_test.csv"), "--output", str(out), "--work", str(args.work / f"{name}_work"),
@@ -110,12 +128,13 @@ def deploy(args, package, abc_package, inference, archive, population, name):
 
 def main():
     if sys.argv[1] == "--child":
-        return child(sys.argv[2], sys.argv[3:])
+        return child(sys.argv[2], sys.argv[3], sys.argv[4:])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("stage", choices=("replay", "reference", "rerun"))
     for name in ("package", "exp046", "bundles", "base", "overlay", "score", "c6-trainval", "rehearsal", "receipt", "work"):
         p.add_argument(f"--{name}", type=Path, required=True)
     p.add_argument("--audit", type=Path, help="rerun: the audit folder of the Kaggle run")
+    p.add_argument("--phi", type=Path, help="replay: the run folder with competition_v2.npz and external_full/phi.npz")
     p.add_argument("--fitted", type=Path, help="A fitted external model (npz) in place of a new fit")
     args = p.parse_args()
     tick = time.time()
