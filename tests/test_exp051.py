@@ -1,18 +1,25 @@
 """EXP-051 config and arm N on small synthetic data."""
 
+import io
 import json
+import shutil
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import exp051_prepare as prepare  # noqa: E402
 from st3 import exp050 as plan50  # noqa: E402
 from st3 import exp051 as plan  # noqa: E402
+from st3 import exp051_external as external  # noqa: E402
 from st3.competition_stack import ENCODERS  # noqa: E402
 from st3.data import KEYS  # noqa: E402
 
@@ -84,3 +91,109 @@ def test_abc_is_unchanged_and_n_matches_plain_loops(world):
 def test_external_rows_are_refused_without_the_external_model(world):
     with pytest.raises(ValueError):
         plan.corrected(*world, ABC, CONFIG, "NE")
+
+
+# External data: preparation and the exclusion filter.
+
+def pictures(count, seed=0, width=64):
+    x = np.random.default_rng(seed).normal(size=(count, width)).astype(np.float32)
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+
+def test_names_are_normalized():
+    key = external.normalize_name("Color_Field_Painting/mark-rothko_no-17-1961(1).jpg")
+    assert key == "mark-rothko-no-17-1961" == external.normalize_name("Mark-Rothko_No-17-1961")
+    assert external.normalize_name("a_l-été.jpg") == external.normalize_name("a_l-ete")
+    assert external.normalize_name("a_b-1901") != external.normalize_name("a_b-1902")
+
+
+def fake_test_list():
+    """200 external paintings on a published list: 70 as they are, 70 renamed, 60 renamed and re-encoded."""
+    names, features = [f"Style/artist-{i}_title-{i}.jpg" for i in range(3000)], pictures(3000)
+    rng = np.random.default_rng(3)
+    picked = rng.choice(3000, 200, replace=False)
+    listed, shown = [], []
+    for j, i in enumerate(picked):
+        listed.append(f"Artist-{i}_Title-{i}(1)" if j < 70 else f"unknown_{j}")
+        noise = rng.normal(size=64) * (.012 if j >= 140 else 0)  # cosine about 0.995
+        shown.append(features[i] + noise)
+    return names, features, picked, listed, np.array(shown)
+
+
+def test_the_evaluation_filter_finds_exact_renamed_and_reencoded_paintings():
+    names, features, picked, listed, shown = fake_test_list()
+    table = external.exclude(names, features, listed, shown, .97)
+    assert set(np.flatnonzero(table.reason.ne(""))) == set(picked)
+    assert external.counts(table) == {"external": 3000, "removed_by_name": 70, "removed_by_image": 130, "kept": 2800}
+    keep = table.reason.eq("").to_numpy()
+    done = external.require_clean([n for n, k in zip(names, keep) if k], features[keep], listed, shown, .97)
+    assert done == {"checked": 200, "external_kept": 2800, "left": 0}
+
+
+@pytest.mark.parametrize("position", [0, 100, 199])
+def test_one_painting_left_over_stops_the_run(position):
+    names, features, picked, listed, shown = fake_test_list()
+    keep = external.exclude(names, features, listed, shown, .97).reason.eq("").to_numpy()
+    keep[picked[position]] = True
+    with pytest.raises(RuntimeError, match="STOP"):
+        external.require_clean([n for n, k in zip(names, keep) if k], features[keep], listed, shown, .97)
+
+
+def test_the_filter_needs_a_list_and_every_picture():
+    with pytest.raises(ValueError):
+        external.exclude(["a"], pictures(1), [], np.empty((0, 64)), .97)
+    with pytest.raises(ValueError):
+        external.exclude(["a", "b"], pictures(1), ["c"], pictures(1), .97)
+
+
+def test_a_group_leaves_only_when_the_competition_sits_in_it():
+    assert external.group_to_exclude(["test"] * 95 + ["train"] * 5, .9) == "test"
+    assert external.group_to_exclude(["test"] * 60 + ["train"] * 40, .9) is None
+
+
+def test_research_artifacts_are_refused():
+    good = {"fitted_after_evaluation_filter": True, "label": "january"}
+    assert external.refuse_research(good) == good
+    for bad in ({}, {"label": external.RESEARCH}, good | {"label": external.RESEARCH}, {"label": "january"}):
+        with pytest.raises(RuntimeError, match="STOP"):
+            external.refuse_research(bad)
+
+
+def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
+    rng = np.random.default_rng(0)
+    rows = []
+    with zipfile.ZipFile(tmp_path / "wikiart.zip", "w") as z:
+        for i, size in enumerate([(900, 600), (40, 50), (513, 512), (300, 2000)]):
+            data = io.BytesIO()
+            Image.fromarray(rng.integers(0, 255, (*size, 3), dtype=np.uint8)).save(data, "JPEG")
+            z.writestr(f"wikiart/Realism/a_{i}.jpg", data.getvalue())
+            if i == 0:
+                z.writestr("wikiart/Baroque/a_0.jpg", data.getvalue())
+            rows += [("Realism", e, l, f"a_{i}", s, "text") for e, l, s in (
+                ("awe", "english", "train"), ("awe", "arabic", "train"), ("something else", "chinese", "train"))]
+    rows += [("Baroque", "fear", "english", "a_0", "train", "x"), ("Realism", "fear", "english", "missing", "val", "x")]
+    pd.DataFrame(rows, columns=["art_style", "emotion", "language", "painting", "split", "utterance"]).to_csv(
+        tmp_path / "labels.csv", index=False)
+    source = {k: {"name": n, "bytes": (tmp_path / n).stat().st_size} for k, n in (
+        ("annotations", "labels.csv"), ("images", "wikiart.zip"))}
+    fetched = []
+
+    def fetch(part, target):
+        fetched.append(part["name"])
+        shutil.copyfile(tmp_path / part["name"], target)
+
+    art, out = tmp_path / "art", tmp_path / "out"
+    prepare.prepare({"external": {"source": source}}, art, out, tmp_path / "local", 1, lambda: None, fetch)
+    fields = pd.read_csv(out / "fields.csv")
+    assert fields.painting.tolist() == ["a_0", "a_1", "a_2", "a_3"] and "emotion" not in fields
+    assert not {"awe", "fear"} & set((out / "fields.csv").read_text().replace(",", "\n").split())
+    assert pd.read_csv(out / "no_picture.csv").painting.tolist() == ["missing"]
+    votes = pd.read_csv(art / "votes.csv.gz")
+    assert votes.query("painting == 'a_0' and language == 'english'").votes.sum() == 2
+    assert "something else" not in set(votes.emotion) and not (art / "raw/wikiart.zip").exists()
+    with tarfile.open(art / "images/shard_000.tar") as tar:
+        sizes = [Image.open(tar.extractfile(m)).size for m in tar.getmembers()]
+    assert len(sizes) == 4 and all(w % 32 == h % 32 == 0 and 4096 <= w * h <= 262144 for w, h in sizes)
+    for w, h in sizes:
+        assert prepare.smart_size(h, w) == (h, w)  # V2 does not resize the stored picture again
+    assert fetched == ["labels.csv", "wikiart.zip"]

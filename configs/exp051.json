@@ -8,27 +8,106 @@
   "close": "2027-01-05",
   "rule": "if E and M are not complete by 4 January the decision uses N alone; not decided by 5 January means NO_CHANGE and EXP-046 ABC stays"
  },
- "N": {"neighbors": 128, "kernel_temperature": 0.05, "zero_residual_pseudovotes": 5},
- "ABC_correction": {"neighbors": 64, "kernel_temperature": 0.1, "zero_residual_pseudovotes": 20},
+ "N": {
+  "neighbors": 128,
+  "kernel_temperature": 0.05,
+  "zero_residual_pseudovotes": 5
+ },
+ "ABC_correction": {
+  "neighbors": 64,
+  "kernel_temperature": 0.1,
+  "zero_residual_pseudovotes": 20
+ },
  "external": {
-  "languages": ["English", "Arabic", "Chinese"],
+  "languages": [
+   "english",
+   "arabic",
+   "chinese"
+  ],
+  "source": {
+   "note": "The S3 bucket of the official loading script no longer exists (NoSuchBucket, 2026-12-29). The owner approved the authors' own links in github.com/Vision-CAIR/artelingo on 2026-12-29",
+   "annotations": {
+    "drive_id": "19LnXvGzxvFBiSwLrD6N9XUpMulPH_D9l",
+    "name": "artelingo_release_lite.csv",
+    "bytes": 189347755
+   },
+   "images": {
+    "drive_id": "1vTChp3nU5GQeLkPwotrybpUGUXj12BTK",
+    "name": "wikiart.zip",
+    "bytes": 27301958850
+   }
+  },
+  "stored_images": "resized once to the V2 size (factor 32, 4096 to 262144 pixels, bicubic), JPEG quality 95 without chroma subsampling",
   "near_duplicate_clip_cosine": 0.97,
+  "group_exclusion": {
+   "fields": [
+    "split",
+    "art_style",
+    "annotations per language"
+   ],
+   "share_in_one_split": 0.9,
+   "rule": "if at least 90% of the 1,658 competition paintings come from one original split, that whole split leaves the external data"
+  },
+  "evaluation_paintings": "never guessed one by one; no label of a suspected evaluation painting is read or exported",
+  "research_label": "NOT_FOR_SUBMISSION",
   "pilot_paintings": 20000,
   "pilot_seed": 205101,
-  "gate": {"images": 64, "tolerance": 0.001}
+  "gate": {
+   "images": 64,
+   "tolerance": 0.001
+  },
+  "chunk_images": 512
  },
- "E": {"scales": [0, 0.5, 1, 2], "inner_folds": 4, "inner_seed": 205102},
- "M": {"similarity": "mean of five cosines: the four ABC blocks and phi"},
- "pilot_gate": {"rows": ["E", "M"], "filtered_delta_above": 0, "minimum_fold_wins": 3},
- "rows": ["N", "E", "M", "NE", "NM", "EM", "NEM"],
- "test_like_excluded": ["English", "Arabic", "Chinese"],
+ "E": {
+  "scales": [
+   0,
+   0.5,
+   1,
+   2
+  ],
+  "inner_folds": 4,
+  "inner_seed": 205102
+ },
+ "M": {
+  "similarity": "mean of five cosines: the four ABC blocks and phi"
+ },
+ "pilot_gate": {
+  "rows": [
+   "E",
+   "M"
+  ],
+  "filtered_delta_above": 0,
+  "minimum_fold_wins": 3
+ },
+ "rows": [
+  "N",
+  "E",
+  "M",
+  "NE",
+  "NM",
+  "EM",
+  "NEM"
+ ],
+ "test_like_excluded": [
+  "English",
+  "Arabic",
+  "Chinese"
+ ],
  "threads": 2,
  "decision": {
   "reference": "ABC",
   "minimum_fold_wins": 4,
   "maximum_log_loss_delta": 0.003,
   "tie_tolerance": 0.0005,
-  "tie_order": ["N", "M", "E", "NM", "NE", "EM", "NEM"],
+  "tie_order": [
+   "N",
+   "M",
+   "E",
+   "NM",
+   "NE",
+   "EM",
+   "NEM"
+  ],
   "bootstrap_seed": 205103,
   "bootstrap_draws": 20000,
   "trim_fraction": 0.05
