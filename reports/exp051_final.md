@@ -119,8 +119,14 @@ The benchmark gave 23.0 pictures per second at batch 16. The forecast fitted the
 
 Modal, account `canhan`: the balance fell by 3.92 USD (19.65 to 23.57 USD used of the 30 USD December credit), including three failed download tries and one failed GPU start. No other account was used. Only free credit was spent.
 
+## January package
+
+The owner started section 6 on 29 December 2026. The package and its notebook were built, and one Kaggle rehearsal on T4 ×2 ended **`REHEARSAL_FAIL`**: the evaluation filter found 199 of 200 planted external paintings, and the limit was 200. The missed one, a renamed and re-encoded poster, has a CLIP-L cosine of 0.8904 with its own copy; the limit is 0.90. All other checks passed, in 2.03 hours. [Details](../docs/exp051_january.md#rehearsal)
+
+This also bears on the experiment above, which used the same 0.90 limit to remove competition paintings: a renamed, heavily re-encoded copy can have stayed in its external data.
+
 ## Next
 
-EXP-051 is closed as an experiment. Only if the owner starts it, section 6 of the task follows: refit on train + val, the package `exp051_january.b64` with its own notebook (primary NE, fallback EXP-046 ABC), the evaluation filter that stops if a test painting remains, and a rehearsal on 7–9 January. If the package is not made, fails or is late, EXP-046 is used. The private Modal volume still holds the resized pictures, features and votes; it can be deleted once the package question is settled.
+EXP-046 ABC stays the 10 January system. Changing the filter limit and running a second rehearsal wait for the owner. The private Modal volume is kept until a rehearsal passes.
 
 Branch `codex/exp051-external-art`, [draft PR 62](https://github.com/bqa100507-spec/SemEval-2027-Task-12---ArtEmotion-28-Subtask-3---Image-Only-Cross-Cultural-Sentiment-Prediction/pull/62), not merged.

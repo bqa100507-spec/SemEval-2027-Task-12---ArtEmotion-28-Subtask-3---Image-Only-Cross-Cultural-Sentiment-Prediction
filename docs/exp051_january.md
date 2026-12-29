@@ -1,6 +1,6 @@
 # January note for the owner (EXP-051 NE package)
 
-**Status:** see the "Rehearsal" section. NE replaces ABC only after `REHEARSAL_PASS`. If the rehearsal fails or is late, use `ST3_January_EXP046_Kaggle.ipynb` and [its note](exp046_january.md).
+**Status: rehearsal run 1 failed on 29 December 2026. Use EXP-046 on 10 January unless a later run passes.** See the "Rehearsal" section. NE replaces ABC only after `REHEARSAL_PASS`. If the rehearsal fails or is late, use `ST3_January_EXP046_Kaggle.ipynb` and [its note](exp046_january.md).
 
 ## 10 January
 
@@ -33,6 +33,35 @@
 | `exp046/`, `audit/` | The EXP-046 output and the features, for checks. `exp046/st3_primary_submission.zip` is ABC, not NE |
 
 Always open `evaluation_filter.json` before you submit NE. About 80% of the earlier competition paintings are in the external data (1,339 of 1,658 by name), so a similar share of the evaluation paintings should be found. If far fewer are found, the names or pictures did not match: submit ABC.
+
+## Rehearsal
+
+**Run 1, 29 December 2026: `REHEARSAL_FAIL`.** The filter found 199 of the 200 external paintings; the limit set before the run was 200. EXP-046 ABC stays the 10 January system.
+
+| Check | Result | Limit | |
+| --- | --- | --- | --- |
+| External paintings found and removed | **199 / 200** | 200 | **fail** |
+| NE against the Linux reference, 849 Development pairs | 0.002808 | 0.01 | pass |
+| ABC against the Linux reference | 0.002860 | 0.01 | pass |
+| NE computed again on Linux from the exported features, 1,488 pairs | 0.000002 | 0.0001 | pass |
+| Full grid | 7,125 rows, with `p_NE` and `p_ABC` | complete | pass |
+| Notebook time | 2.03 h | 4 h | pass |
+
+- **Found:** same name 70/70 by name and by picture; renamed 70/70 by picture; renamed, reduced to 75% and saved as JPEG quality 60, 59/60 by picture.
+- **Missed:** `jules-cheret_th-tre-de-l-op-ra-carnaval-1896-grand-veglione-de-gala-1896`, CLIP-L cosine 0.8904 with its own copy. The limit is 0.90. The code did what it was written to do.
+- **The stop rule did not see it.** "0 evaluation paintings left" uses the same limit as the filter, so it cannot show a copy below that limit.
+- **Time of the NE part on Kaggle:** filter 18 s, external fit 3,719 s, scale choice 1,879 s, E heads 439 s, total 6,063 s.
+- **The NE and ABC checks use the external model that the Kaggle run fitted.** An independent fit on Linux moved Development predictions by up to 0.0094.
+
+Measured afterwards on the same 200 paintings, so a choice made from this table is not independent of the miss:
+
+| CLIP-L limit | Found | External paintings removed, of 69,514 |
+| ---: | ---: | ---: |
+| 0.90 | 199 | 323 |
+| 0.88 | 200 | 693 |
+| 0.85 | 200 | 2,969 |
+
+The effect of a lower limit on the NE score was not measured. The limit is unchanged; a new limit and a second Kaggle run wait for the owner.
 
 ## What stops NE
 
