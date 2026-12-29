@@ -2,7 +2,7 @@
 
 **Closed: CHANGED, row NE selected (2026-12-29).** On P2, NE gains +0.003408 [+0.001457, +0.005342] filtered Contrast over EXP-046 ABC, wins 5/5 folds and lowers Log Loss by 0.0024 bits. The nested check chooses NE in all five cases, with a mean held-out gain of +0.003405.
 
-**The January package does not exist, and the owner has not started that step.** EXP-046 ABC (`c21ccbb5…`) stays the system for 10 January unless an EXP-051 package is built and passes a rehearsal. The models scored here are research models and must never make a submission.
+**The January package passed its second Kaggle rehearsal on 30 December 2026** (the first failed on 29 December). NE is the primary for 10 January and EXP-046 ABC (`c21ccbb5…`) the fallback in the same notebook. The models scored here are research models and must never make a submission.
 
 [Config and frozen rule](../configs/exp051.json) · [Base: EXP-046](exp046_final.md) · [Receipts](exp051/)
 
@@ -121,12 +121,14 @@ Modal, account `canhan`: the balance fell by 3.92 USD (19.65 to 23.57 USD used o
 
 ## January package
 
-The owner started section 6 on 29 December 2026. The package and its notebook were built, and one Kaggle rehearsal on T4 ×2 ended **`REHEARSAL_FAIL`**: the evaluation filter found 199 of 200 planted external paintings, and the limit was 200. The missed one, a renamed and re-encoded poster, has a CLIP-L cosine of 0.8904 with its own copy; the limit is 0.90. All other checks passed, in 2.03 hours. [Details](../docs/exp051_january.md#rehearsal)
+The owner started section 6 on 29 December 2026. The package and its notebook were built, and the first Kaggle rehearsal on T4 ×2 ended **`REHEARSAL_FAIL`**: the evaluation filter found 199 of 200 planted external paintings, and the limit was 200. The missed one, a renamed and re-encoded poster, has a CLIP-L cosine of 0.8904 with its own copy; the limit was 0.90. All other checks passed, in 2.03 hours.
+
+The owner then approved a limit of 0.85 for evaluation paintings and one more run. Rehearsal 2, on 200 other paintings, ended **`REHEARSAL_PASS`** on 30 December: 200/200 found, NE within 0.001205 and ABC within 0.000883 of the Linux reference (limit 0.01), 2.03 hours. A Development refit at 0.85 gave 0.498827, against 0.498321 for the same refit at 0.90; P2 was not scored again. [Details](../docs/exp051_january.md#rehearsal)
 
 This also bears on the experiment above, which used the same 0.90 limit to remove competition paintings: a renamed, heavily re-encoded copy can have stayed in its external data.
 
 ## Next
 
-EXP-046 ABC stays the 10 January system. Changing the filter limit and running a second rehearsal wait for the owner. The private Modal volume is kept until a rehearsal passes.
+Run `notebooks/ST3_January_EXP051_Kaggle.ipynb` on 10 January. The private Modal volume may be deleted now; that waits for the owner.
 
 Branch `codex/exp051-external-art`, [draft PR 62](https://github.com/bqa100507-spec/SemEval-2027-Task-12---ArtEmotion-28-Subtask-3---Image-Only-Cross-Cultural-Sentiment-Prediction/pull/62), not merged.
