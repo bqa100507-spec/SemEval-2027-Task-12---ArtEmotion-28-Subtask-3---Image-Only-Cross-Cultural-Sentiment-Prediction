@@ -171,7 +171,9 @@ def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
                 z.writestr("wikiart/Baroque/a_0.jpg", data.getvalue())
             rows += [("Realism", e, l, f"a_{i}", s, "text") for e, l, s in (
                 ("awe", "english", "train"), ("awe", "arabic", "train"), ("something else", "chinese", "train"))]
-    rows += [("Baroque", "fear", "english", "a_0", "train", "x"), ("Realism", "fear", "english", "missing", "val", "x")]
+    rows += [("Baroque", "fear", "english", "a_0", "train", "x"), ("Realism", "fear", "english", "missing", "val", "x"),
+             ("Realism", None, "english", "a_1", None, None), ("Realism", "awe", None, "a_1", "val", "x"),
+             ("Realism", "awe", "english", None, "val", "x")]  # the real file has empty cells
     pd.DataFrame(rows, columns=["art_style", "emotion", "language", "painting", "split", "utterance"]).to_csv(
         tmp_path / "labels.csv", index=False)
     source = {k: {"name": n, "bytes": (tmp_path / n).stat().st_size} for k, n in (
@@ -188,6 +190,10 @@ def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
     assert fields.painting.tolist() == ["a_0", "a_1", "a_2", "a_3"] and "emotion" not in fields
     assert "emotion" not in pd.read_csv(out / "annotated.csv")
     assert not {"awe", "fear"} & set((out / "fields.csv").read_text().replace(",", "\n").split())
+    assert fields.set_index("painting").splits.to_dict() == {
+        "a_0": "train", "a_1": "none+train+val", "a_2": "train", "a_3": "train"}
+    assert json.loads((out / "prepare.json").read_text())["empty_cells"] == {
+        "art_style": 0, "emotion": 1, "language": 1, "painting": 1, "split": 1}
     assert pd.read_csv(out / "no_picture.csv").painting.tolist() == ["missing"]
     votes = pd.read_csv(art / "votes.csv.gz")
     assert votes.query("painting == 'a_0' and language == 'english'").votes.sum() == 2

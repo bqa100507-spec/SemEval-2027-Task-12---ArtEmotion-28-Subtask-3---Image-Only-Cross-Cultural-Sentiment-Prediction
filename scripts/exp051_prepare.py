@@ -82,6 +82,14 @@ def members(archive):
     return out
 
 
+def read_annotations(path):
+    """The label table. Some rows have empty cells: an empty split becomes ``none``; a row needs a painting and a style."""
+    table = pd.read_csv(path, usecols=["art_style", "emotion", "language", "painting", "split"], dtype=str)
+    empty = {c: int(n) for c, n in table.isna().sum().items()}
+    table = table.dropna(subset=["painting", "art_style"])
+    return table.assign(split=table.split.fillna("none"), language=table.language.fillna("none")), empty
+
+
 def fields_of(annotations):
     """One row per painting and style: its original splits and annotation counts. No emotion is used."""
     return annotations.groupby(["painting", "art_style"]).agg(
@@ -149,7 +157,8 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
         files[kind] = copy
         say(f"{copy.name}: {copy.stat().st_size / 1e9:.2f} GB")
         if kind == "annotations":  # the split check does not wait for the pictures
-            annotations = pd.read_csv(copy, usecols=["art_style", "emotion", "language", "painting", "split"])
+            annotations, empty = read_annotations(copy)
+            say(f"empty cells: {empty}")
             fields_of(annotations).to_csv(output / "annotated.csv", index=False)
             say(f"annotated.csv: {annotations.painting.nunique()} paintings")
     with zipfile.ZipFile(files["images"]) as archive:
@@ -176,7 +185,7 @@ def prepare(config, art, output, local, workers, commit, fetch=download):
     rows.loc[~rows.painting.isin(set(found.painting)), ["painting", "art_style"]].to_csv(output / "no_picture.csv", index=False)
     summary = {"annotated_paintings": int(rows.painting.nunique()), "stored": stored, "failed": failed,
                "shards": [{k: r[k] for k in ("shard", "sha256")} for r in receipts], "seconds": time.time() - tick,
-               "annotation_rows": len(annotations), "rows_per_split": annotations.split.value_counts().to_dict()}
+               "annotation_rows": len(annotations), "empty_cells": empty, "rows_per_split": annotations.split.value_counts().to_dict()}
     (output / "prepare.json").write_text(json.dumps(summary, indent=1))
     shutil.copyfile(output / "fields.csv", art / "fields.csv")
     commit()
