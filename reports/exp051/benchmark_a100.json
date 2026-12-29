@@ -1,0 +1,22 @@
+{
+ "gpu": "NVIDIA A100-SXM4-40GB",
+ "batches": {
+  "4": {
+   "max_gate_difference": 0.0013121012598276138,
+   "images_per_second": 21.895927751807758
+  },
+  "8": {
+   "max_gate_difference": 0.0025342972949147224,
+   "images_per_second": 22.40396172757671
+  },
+  "16": {
+   "max_gate_difference": 0.0008672391995787621,
+   "images_per_second": 23.049214199111322
+  },
+  "32": {
+   "max_gate_difference": 0.0010821822797879577,
+   "images_per_second": 22.697119584966114
+  }
+ },
+ "peak_gib": 18.07758855819702
+}

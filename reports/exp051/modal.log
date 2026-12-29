@@ -1,0 +1,18 @@
+[29/12 15:04] prepare: started, at most 0.84 USD
+[29/12 15:05] STOPPED: prepare: failed; see modal_prepare.log
+[29/12 15:07] prepare: started, at most 0.84 USD
+[29/12 15:08] STOPPED: prepare: failed; see modal_prepare.log
+[29/12 15:10] prepare: started, at most 0.84 USD
+[29/12 15:11] Google Drive refuses the file; next try in 3 hours
+[29/12 15:20] prepare: started, at most 0.84 USD
+[29/12 15:39] prepare: finished; [], 1091 s, about 0.15 USD
+[29/12 15:40] clip: started, at most 0.83 USD
+[29/12 15:41] STOPPED: clip: failed; see modal_clip.log
+[29/12 15:43] clip: started, at most 0.83 USD
+[29/12 16:09] clip: finished; ['NVIDIA A10'], 1488 s, about 0.45 USD
+[29/12 16:09] bench_a100: started, at most 0.70 USD
+[29/12 16:15] bench_a100: finished; ['NVIDIA A100-SXM4-40GB'], 310 s, about 0.15 USD
+[29/12 16:16] v2: started, at most 4.90 USD
+[29/12 16:33] v2: finished; ['NVIDIA A100-SXM4-40GB', 'NVIDIA A100-SXM4-40GB', 'NVIDIA A100-SXM4-40GB', 'NVIDIA A100-SXM4-40GB'], 929 s, about 2.13 USD
+[29/12 16:33] votes: started, at most 0.02 USD
+[29/12 16:34] votes: finished; [], 18 s, about 0.00 USD

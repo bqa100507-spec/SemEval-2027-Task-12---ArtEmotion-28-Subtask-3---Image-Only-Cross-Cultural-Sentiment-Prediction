@@ -1,0 +1,187 @@
+{
+ "experiment": "EXP-051",
+ "title": "A sharper neighbour correction (N) and an emotion model from external ArtELingo paintings (E features, M neighbours)",
+ "owner_approval": "2026-12-29",
+ "parent": "EXP-050 closure 7bb09ff",
+ "deadlines": {
+  "external": "2027-01-04",
+  "close": "2027-01-05",
+  "rule": "if E and M are not complete by 4 January the decision uses N alone; not decided by 5 January means NO_CHANGE and EXP-046 ABC stays"
+ },
+ "N": {
+  "neighbors": 128,
+  "kernel_temperature": 0.05,
+  "zero_residual_pseudovotes": 5
+ },
+ "ABC_correction": {
+  "neighbors": 64,
+  "kernel_temperature": 0.1,
+  "zero_residual_pseudovotes": 20
+ },
+ "external": {
+  "languages": [
+   "english",
+   "arabic",
+   "chinese"
+  ],
+  "source": {
+   "note": "The S3 bucket of the official loading script no longer exists (NoSuchBucket, 2026-12-29). The owner approved the authors' own links in github.com/Vision-CAIR/artelingo on 2026-12-29. Google Drive refused wikiart.zip (id 1vTChp3nU5GQeLkPwotrybpUGUXj12BTK, quota exceeded) from Modal and from the owner's PC. The owner approved the public Kaggle copy kranant/wikiart-dataset, which is not an official source, on 2026-12-29. The ArtGAN and WikiArt.org terms still apply",
+   "annotations": {
+    "url": "https://drive.usercontent.google.com/download?export=download&confirm=t&id=19LnXvGzxvFBiSwLrD6N9XUpMulPH_D9l",
+    "name": "artelingo_release_lite.csv",
+    "bytes": 189347755
+   },
+   "images": {
+    "url": "https://www.kaggle.com/api/v1/datasets/download/kranant/wikiart-dataset",
+    "name": "wikiart.zip",
+    "bytes": 27325970714
+   },
+   "copy_check": "the pictures that share a name with a competition painting are compared with the competition pictures before anything is fitted"
+  },
+  "stored_images": "resized once to the V2 size (factor 32, 4096 to 262144 pixels, bicubic), JPEG quality 95 without chroma subsampling",
+  "near_duplicate_clip_cosine": 0.9,
+  "group_exclusion": {
+   "fields": [
+    "split",
+    "art_style",
+    "annotations per language"
+   ],
+   "share_in_one_split": 0.9,
+   "rule": "if at least 90% of the 1,658 competition paintings come from one original split, that whole split leaves the external data"
+  },
+  "evaluation_paintings": "never guessed one by one; no label of a suspected evaluation painting is read or exported",
+  "research_label": "NOT_FOR_SUBMISSION",
+  "pilot_paintings": 20000,
+  "pilot_seed": 205101,
+  "gate": {
+   "images": 64,
+   "tolerance": 0.001
+  },
+  "chunk_images": 512,
+  "near_duplicate_note": "The planned limit was 0.97. Before any fit, on 2026-12-29, 1,657 pairs of the same competition painting (archive copy after our resize against the organizers' picture) had a median cosine of 0.977, and 474 of them were below 0.97. The limit 0.90 finds 99.6% of them; it only removes more external paintings"
+ },
+ "E": {
+  "scales": [
+   0,
+   0.5,
+   1,
+   2
+  ],
+  "inner_folds": 4,
+  "inner_seed": 205102,
+  "choice": "filtered Contrast of the mean of the three V2 heads on the inner folds; the smaller scale on a tie"
+ },
+ "M": {
+  "similarity": "mean of five cosines: the four ABC blocks and phi"
+ },
+ "pilot_gate": {
+  "rows": [
+   "E",
+   "M"
+  ],
+  "filtered_delta_above": 0,
+  "minimum_fold_wins": 3
+ },
+ "rows": [
+  "N",
+  "E",
+  "M",
+  "NE",
+  "NM",
+  "EM",
+  "NEM"
+ ],
+ "test_like_excluded": [
+  "English",
+  "Arabic",
+  "Chinese"
+ ],
+ "threads": 2,
+ "decision": {
+  "reference": "ABC",
+  "minimum_fold_wins": 4,
+  "maximum_log_loss_delta": 0.003,
+  "tie_tolerance": 0.0005,
+  "tie_order": [
+   "N",
+   "M",
+   "E",
+   "NM",
+   "NE",
+   "EM",
+   "NEM"
+  ],
+  "bootstrap_seed": 205103,
+  "bootstrap_draws": 20000,
+  "trim_fraction": 0.05
+ },
+ "development_stop": 0.02,
+ "disclosure": {
+  "N": "the setting comes from an exploration on P2 by the analysis side on 29 December, so its P2 result is not a clean test: (128, 0.05, 5) gave +0.00128 filtered, 4/5 folds, Development +0.00138. Nested searches gave +0.00122 [-0.00025, +0.00272], +0.00062 [-0.00088, +0.00207] and +0.00160 [+0.00015, +0.00303]",
+  "earlier_corrections": "EXP-038, EXP-042 and EXP-047 changes of the correction raised P2 and lowered Development"
+ },
+ "inputs": {
+  "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+  "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733"
+ },
+ "external_model": {
+  "emotions": "the eight binary-mappable emotions, vote counts as weights",
+  "penalties": [
+   1e-06,
+   3e-06,
+   1e-05,
+   3e-05,
+   0.0001,
+   0.0003,
+   0.001
+  ],
+  "objective": "vote-weighted mean log loss + penalty/2 * squared weights, unpenalised intercepts, one softmax per language",
+  "held_out_share": 0.2,
+  "split_seed": 205104,
+  "choice": "one penalty per language with the lowest held-out loss, the larger penalty on a tie; then one refit on all external paintings",
+  "phi": "24 logits standardized with the mean and SD of the external paintings",
+  "optimizer": {
+   "ftol": 1e-09,
+   "gtol": 1e-06,
+   "maxiter": 2000,
+   "max_final_gradient": 0.0001
+  }
+ },
+ "january": {
+  "owner_approval": "2026-12-29, section 6",
+  "row": "NE",
+  "primary": "st3_primary_NE_submission.zip",
+  "fallback": "st3_fallback_ABC_submission.zip",
+  "fullgrid": "st3_fullgrid_predictions.csv",
+  "order": "the unchanged EXP-046 notebook path runs first; its ABC ZIP is written and validated before the NE stage starts",
+  "filter": "names (painting and image file) and CLIP-L cosine at january.evaluation_clip_cosine; NE stops if one evaluation painting is left",
+  "evaluation_clip_cosine": 0.85,
+  "evaluation_clip_note": "Lowered from 0.90 with the owner's approval on 2026-12-29, after rehearsal 1 missed one of 200 paintings (renamed, 75% size, JPEG quality 60; cosine 0.8904). Chosen after seeing that miss, so rehearsal 2 uses 200 other paintings. Train and validation paintings keep external.near_duplicate_clip_cosine",
+  "chosen_again": "external penalties, phi mean and SD, the scale of arm E and all E heads, on the filtered data",
+  "grid_columns": "p_primary = p_NE, p_fallback = p_ABC (the EXP-046 schema plus two named copies)",
+  "workers": 2,
+  "external_threads": 4,
+  "maximum_hours": 4,
+  "rehearsal": {
+   "seed": 205106,
+   "run": 2,
+   "not_from": "the 200 paintings of rehearsal 1 (seed 205105)",
+   "external_paintings": 200,
+   "kinds": {
+    "same_name": 70,
+    "renamed": 70,
+    "renamed_reencoded": 60
+   },
+   "reencoding": "75% size, JPEG quality 60",
+   "development_pngs": 85,
+   "pass": {
+    "every external painting found": 200,
+    "primary_max_abs_difference": 0.01,
+    "fallback_max_abs_difference": 0.01,
+    "replay_max_abs_difference": 0.0001,
+    "maximum_hours": 4
+   },
+   "note": "limits set on 2026-12-29 before any Kaggle run. The primary and fallback limits compare the 849 Development pairs with a Linux reference from sealed features; the replay limit reruns NE on Linux from the features the Kaggle run exported. Amended on 2026-12-29, still before any Kaggle run: the external fit is not bit-exact between machines (a Linux refit moved Development predictions by at most 0.0094), so the primary and replay checks use the external model that the Kaggle run fitted and exported; the difference from an independent refit is reported without a limit"
+  }
+ }
+}

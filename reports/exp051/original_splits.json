@@ -1,0 +1,23 @@
+{
+ "source": "artelingo_release_lite.csv, fields only (no emotion was read)",
+ "external_paintings": 71868,
+ "competition_paintings": 1658,
+ "found_by_name": 1339,
+ "not_in_the_released_labels": 319,
+ "original_split_of_found": {
+  "train": 1160,
+  "test": 103,
+  "val": 59,
+  "rest": 16,
+  "none": 1
+ },
+ "original_split_of_all": {
+  "train": 61757,
+  "test": 6283,
+  "val": 3141,
+  "rest": 628,
+  "none": 59
+ },
+ "share_needed_to_exclude_a_split": 0.9,
+ "split_excluded": null
+}
