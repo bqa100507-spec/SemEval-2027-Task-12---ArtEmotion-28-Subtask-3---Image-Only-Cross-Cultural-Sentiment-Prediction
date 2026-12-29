@@ -1,8 +1,8 @@
-# EXP-051 decision: a sharper neighbour correction and an emotion model from external paintings
+# EXP-051 final report: a sharper neighbour correction and an emotion model from external paintings
 
-**Decision: CHANGED, row NE selected (2026-12-29).** On P2, NE gains +0.003408 [+0.001457, +0.005342] filtered Contrast over EXP-046 ABC, wins 5/5 folds and lowers Log Loss by 0.0024 bits. The nested check chooses NE in all five cases, with a mean held-out gain of +0.003405.
+**Closed: CHANGED, row NE selected (2026-12-29).** On P2, NE gains +0.003408 [+0.001457, +0.005342] filtered Contrast over EXP-046 ABC, wins 5/5 folds and lowers Log Loss by 0.0024 bits. The nested check chooses NE in all five cases, with a mean held-out gain of +0.003405.
 
-**The January package does not exist yet.** EXP-046 ABC (`c21ccbb5…`) stays the system for 10 January until the EXP-051 package passes its rehearsal. The models scored here are research models and must never make a submission.
+**The January package does not exist, and the owner has not started that step.** EXP-046 ABC (`c21ccbb5…`) stays the system for 10 January unless an EXP-051 package is built and passes a rehearsal. The models scored here are research models and must never make a submission.
 
 [Config and frozen rule](../configs/exp051.json) · [Base: EXP-046](exp046_final.md) · [Receipts](exp051/)
 
@@ -106,12 +106,21 @@ The seven Development archives are in `runs/exp051/closure/submissions/`. The si
 - **The V2 batch size was 16, not 4.** On the A100 the largest differences were 0.0013, 0.0025, 0.0009 and 0.0011 for batches of 4, 8, 16 and 32. Only 16 met the limit. The values follow no pattern, so meeting it is partly luck.
 - **Stored pictures:** resized once to the V2 size and saved as JPEG quality 95.
 
-## Cost
+## GPU use and cost
+
+| Job | Machine | Time | Hub estimate |
+| --- | --- | ---: | ---: |
+| Download and resize | 8 CPU cores | 1,091 s | 0.15 USD |
+| CLIP-L of 72,033 pictures | A10 | 1,488 s | 0.45 USD |
+| V2 benchmark, 300 pictures | A100 40 GB | 310 s | 0.15 USD |
+| V2 of 69,514 pictures | 4 × A100 40 GB | 929 s | 2.13 USD |
+
+The benchmark gave 23.0 pictures per second at batch 16. The forecast fitted the credit, so the A10 was not benchmarked for V2, although the task asked for both. The full run reached about 24 pictures per second per GPU.
 
 Modal, account `canhan`: the balance fell by 3.92 USD (19.65 to 23.57 USD used of the 30 USD December credit), including three failed download tries and one failed GPU start. No other account was used. Only free credit was spent.
 
 ## Next
 
-Section 6 of the task: refit on train + val, the package `exp051_january.b64` with its own notebook (primary NE, fallback EXP-046 ABC), the evaluation filter that stops if a test painting remains, and a rehearsal on 7–9 January. If the package fails or is late, EXP-046 is used.
+EXP-051 is closed as an experiment. Only if the owner starts it, section 6 of the task follows: refit on train + val, the package `exp051_january.b64` with its own notebook (primary NE, fallback EXP-046 ABC), the evaluation filter that stops if a test painting remains, and a rehearsal on 7–9 January. If the package is not made, fails or is late, EXP-046 is used. The private Modal volume still holds the resized pictures, features and votes; it can be deleted once the package question is settled.
 
 Branch `codex/exp051-external-art`, [draft PR 62](https://github.com/bqa100507-spec/SemEval-2027-Task-12---ArtEmotion-28-Subtask-3---Image-Only-Cross-Cultural-Sentiment-Prediction/pull/62), not merged.
