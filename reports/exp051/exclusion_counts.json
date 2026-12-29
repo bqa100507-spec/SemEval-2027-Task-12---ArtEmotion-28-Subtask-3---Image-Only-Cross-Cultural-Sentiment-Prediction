@@ -1,0 +1,21 @@
+{
+ "external": 72033,
+ "removed_by_name": 1345,
+ "removed_by_image": 1174,
+ "kept": 69514,
+ "checked_again": {
+  "checked": 1658,
+  "external_kept": 69514,
+  "left": 0
+ },
+ "without_name_match_at_or_above": {
+  "0.9": 1174,
+  "0.93": 110,
+  "0.95": 27,
+  "0.96": 9,
+  "0.97": 3,
+  "0.98": 1,
+  "0.99": 0
+ },
+ "name_match_below_the_limit": 11
+}

@@ -39,7 +39,7 @@
    "copy_check": "the pictures that share a name with a competition painting are compared with the competition pictures before anything is fitted"
   },
   "stored_images": "resized once to the V2 size (factor 32, 4096 to 262144 pixels, bicubic), JPEG quality 95 without chroma subsampling",
-  "near_duplicate_clip_cosine": 0.97,
+  "near_duplicate_clip_cosine": 0.9,
   "group_exclusion": {
    "fields": [
     "split",
@@ -57,7 +57,8 @@
    "images": 64,
    "tolerance": 0.001
   },
-  "chunk_images": 512
+  "chunk_images": 512,
+  "near_duplicate_note": "The planned limit was 0.97. Before any fit, on 2026-12-29, 1,657 pairs of the same competition painting (archive copy after our resize against the organizers' picture) had a median cosine of 0.977, and 474 of them were below 0.97. The limit 0.90 finds 99.6% of them; it only removes more external paintings"
  },
  "E": {
   "scales": [

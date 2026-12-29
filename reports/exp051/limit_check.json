@@ -1,0 +1,45 @@
+{
+ "pairs_of_the_same_painting": 1657,
+ "by_limit": {
+  "0.97": {
+   "same_painting_found": 0.7139,
+   "other_external_removed": 3
+  },
+  "0.96": {
+   "same_painting_found": 0.8648,
+   "other_external_removed": 9
+  },
+  "0.95": {
+   "same_painting_found": 0.9348,
+   "other_external_removed": 27
+  },
+  "0.94": {
+   "same_painting_found": 0.9626,
+   "other_external_removed": 61
+  },
+  "0.93": {
+   "same_painting_found": 0.9789,
+   "other_external_removed": 110
+  },
+  "0.92": {
+   "same_painting_found": 0.9879,
+   "other_external_removed": 279
+  },
+  "0.91": {
+   "same_painting_found": 0.9934,
+   "other_external_removed": 585
+  },
+  "0.9": {
+   "same_painting_found": 0.9958,
+   "other_external_removed": 1174
+  },
+  "0.89": {
+   "same_painting_found": 0.9976,
+   "other_external_removed": 2076
+  },
+  "0.88": {
+   "same_painting_found": 0.9982,
+   "other_external_removed": 3518
+  }
+ }
+}
