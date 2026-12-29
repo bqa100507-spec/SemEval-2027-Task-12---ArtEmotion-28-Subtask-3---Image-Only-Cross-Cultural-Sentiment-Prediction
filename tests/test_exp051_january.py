@@ -119,12 +119,13 @@ def test_the_model_is_fitted_after_the_filter_and_on_the_kept_paintings(fake, tm
     def fit(features, used, *_):
         order.append((tmp_path / deploy.FILTER).is_file())
         assert set(features.index) == set(names[210:]) == set(used.painting)
-        return "model", {l: {"penalty": 1} for l in ("english", "arabic", "chinese")}
+        blank = np.zeros((3, 8, 4))
+        return deploy.model.ExternalModel((), blank, blank[..., 0], np.zeros(24), np.ones(24)), {l: {"penalty": 1} for l in ("english", "arabic", "chinese")}
 
     monkeypatch.setattr(deploy.model, "fit_external", fit)
     cfg = json.loads((ROOT / "configs/exp051.json").read_text(encoding="utf-8"))
     fitted, receipt, _ = deploy.fit_after_filter(tmp_path, tmp_path, {}, cfg, inputs, test_clip, tmp_path, {}, True)
-    assert fitted == "model" and order == [True] and receipt["fitted_after_evaluation_filter"]
+    assert fitted.weights.shape == (3, 8, 4) and (tmp_path / deploy.FITTED).is_file() and order == [True] and receipt["fitted_after_evaluation_filter"]
     assert json.loads((tmp_path / deploy.FILTER).read_text())["rehearsal"] is True
 
 

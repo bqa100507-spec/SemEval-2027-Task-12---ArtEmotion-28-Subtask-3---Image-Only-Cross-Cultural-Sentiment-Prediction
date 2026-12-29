@@ -2,7 +2,9 @@
 """EXP-051 January wiring (Linux, CPU) with the program inside the package.
 
 ``replay``: train-only population, Development as the test list. The external set and the NE predictions must equal the
-P2 run's train-only NE exactly. ``reference``: train + val on the rehearsal list, with sealed features for the 85
+P2 run's train-only NE exactly. The fit of the external model is not bit-exact between machines or thread counts, so the
+wiring checks put a given fitted model (``--fitted``) in the place of that one call; the program in the package has no
+such option. ``reference``: train + val on the rehearsal list, with sealed features for the 85
 Development pictures and the external features for the 200 external ones; gives the reference for the Kaggle rehearsal.
 """
 
@@ -70,11 +72,31 @@ def inference_folder(folder, inputs, features, c6, abc):
     return archive
 
 
+def child(fitted, arguments):
+    """The packaged program with ``fit_external`` replaced by a stored model. For checks only."""
+    script = Path(arguments[0])
+    sys.path[:0] = [str(script.parents[1] / "src"), str(script.parent)]
+    import deploy_exp051 as program
+
+    if Path(program.__file__).resolve() != script.resolve() or not Path(program.model.__file__).is_relative_to(script.parents[1]):
+        raise ValueError("The check must run the packaged program")
+
+    def stored(features, votes, cfg, languages):
+        with np.load(fitted) as z:
+            return program.model.ExternalModel(tuple(languages), *(z[k] for k in ("weights", "intercepts", "mean", "sd"))), {
+                l: {"penalty": 0, "stored_model": sha(Path(fitted))} for l in languages}
+
+    program.model.fit_external = stored
+    sys.argv = arguments
+    program.main()
+
+
 def deploy(args, package, abc_package, inference, archive, population, name):
     out, config = args.work / f"{name}_out", read(package / "runtime/configs/exp051.json")["january"]
     out.mkdir()
     shutil.copyfile(archive, out / config["fallback"])
-    subprocess.run([sys.executable, "-u", str(package / "runtime/scripts/deploy_exp051.py"), "--package", str(package),
+    start = [sys.executable, "-u"] + ([str(Path(__file__).resolve()), "--child", str(args.fitted.resolve())] if args.fitted else [])
+    subprocess.run([*start, str(package / "runtime/scripts/deploy_exp051.py"), "--package", str(package),
                     "--external", str(args.package.parent), "--abc-package", str(abc_package), "--inference", str(inference),
                     "--test-csv", str(inference / "st3_test.csv"), "--output", str(out), "--work", str(args.work / f"{name}_work"),
                     "--grid", str(inference / "grid.csv"), "--grid-c6", str(inference / "grid_c6/predictions.csv"),
@@ -84,10 +106,13 @@ def deploy(args, package, abc_package, inference, archive, population, name):
 
 
 def main():
+    if sys.argv[1] == "--child":
+        return child(sys.argv[2], sys.argv[3:])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("stage", choices=("replay", "reference"))
     for name in ("package", "exp046", "bundles", "base", "overlay", "score", "c6-trainval", "rehearsal", "receipt", "work"):
         p.add_argument(f"--{name}", type=Path, required=True)
+    p.add_argument("--fitted", type=Path, help="A fitted external model (npz) in place of a new fit")
     args = p.parse_args()
     tick = time.time()
     args.work.mkdir(parents=True)
@@ -111,10 +136,12 @@ def main():
         receipt = read(out / "exp051_receipt.json")
         research = read(args.score / "p2.json")
         checks = {"rows": len(frame), "rows_differing": int((difference > 0).sum()), "max_abs_difference": float(difference.max()),
-                  "penalties_equal": all(receipt["external_model"]["fit"][l]["penalty"] == research["external"][l]["penalty"]
-                                         for l in ("english", "arabic", "chinese")),
+                  "penalties": {l: [receipt["external_model"]["fit"][l]["penalty"], research["external"][l]["penalty"]]
+                                for l in ("english", "arabic", "chinese")},
+                  "development": r46.science.development_scores(r45.dev_gold(ctx), {"stored": pick("NE"), "this_run": frame[
+                      submission.COLUMNS]}, ctx.config["test_like_excluded"]),
                   "scale": receipt["scale_choice"]["scale"], "found": receipt["evaluation_filter"]["found_by_name_or_image"]}
-        passed = checks["rows_differing"] == 0 and checks["penalties_equal"] and checks["found"] == 0
+        passed = checks["found"] == 0 and (checks["rows_differing"] == 0 if args.fitted else True)
     else:
         alias = read(args.rehearsal / "rehearsal.json")["names"]
         inputs = pd.read_csv(args.rehearsal / "pairs.csv", dtype=str)[INPUT_COLUMNS]

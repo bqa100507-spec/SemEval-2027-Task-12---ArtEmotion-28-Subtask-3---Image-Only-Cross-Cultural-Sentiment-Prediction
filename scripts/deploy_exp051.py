@@ -39,6 +39,7 @@ META = "exp051_january_package.json"
 EXTERNAL = {"v2": "exp051_v2.npy", "clip": "exp051_clip.npy", "paintings": "exp051_paintings.csv", "votes": "exp051_votes.csv"}
 STATUS, FILTER, REMOVED, FOUND = ("exp051_status.json", "evaluation_filter.json", "removed_external_paintings.csv",
                                   "evaluation_paintings_checked.csv")
+FITTED = "external_model_after_filter.npz"
 
 
 def log(text):
@@ -113,10 +114,12 @@ def fit_after_filter(package, folder, meta, cfg, inputs, clip, output, seconds, 
     fitted, fit = model.fit_external(features, votes[votes.painting.isin(set(names[keep]))], cfg["external_model"],
                                      cfg["external"]["languages"])
     seconds["external_fit"] = time.time() - tick
+    np.savez(output / FITTED, weights=fitted.weights, intercepts=fitted.intercepts, mean=fitted.mean, sd=fitted.sd)
     log(f"External model fitted on {len(features)} paintings in {seconds['external_fit']:.0f}s; penalties "
         + str({l: fit[l]["penalty"] for l in cfg["external"]["languages"]}))
     return fitted, external.refuse_research({"label": "EVALUATION_DAY", "fitted_after_evaluation_filter": True, "fit": fit,
-                                             "filter_sha256": sha(output / FILTER)}), counts
+                                             "filter_sha256": sha(output / FILTER),
+                                             "model_sha256": sha(output / FITTED)}), counts
 
 
 def run(args, status):
