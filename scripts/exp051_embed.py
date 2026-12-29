@@ -47,6 +47,11 @@ def chunks(ids, size):
     return [ids[s:s + size] for s in range(0, len(ids), size)]
 
 
+def selections(path, size):
+    """One selection per line (the pilot first, then the rest), each cut into its own chunks."""
+    return [part for line in path.read_text().splitlines() if line.strip() for part in chunks(map(int, line.split()), size)]
+
+
 def chunk_name(ids):
     """The name depends on the ids, so another selection never reads a wrong chunk."""
     return f"{ids[0]:06d}_{hashlib.sha256(json.dumps(ids).encode()).hexdigest()[:12]}"
@@ -246,13 +251,13 @@ def stage_bench(cfg, art, out, data, workers):
 
 def stage_v2(cfg, art, out, data, workers, rank, ranks, commit):
     batch = int((data / "batch.txt").read_text())
-    encoder, folder = V2(cfg["v2"], f"/tmp/hf{rank}"), art / "v2"
+    encoder, folder = V2(cfg["v2"], "/tmp/hf"), art / "v2"
     folder.mkdir(exist_ok=True)
     gap = gate_v2(encoder, data, batch, workers)
     if gap > cfg["external"]["gate"]["tolerance"]:
         raise ValueError(f"The live V2 features differ from the sealed ones by {gap}")
     identity = {"model": cfg["v2"]["model"], "revision": cfg["v2"]["revision"], "batch": batch}
-    parts = chunks([int(i) for i in (data / "ids.txt").read_text().split()], cfg["external"]["chunk_images"])
+    parts = selections(data / "ids.txt", cfg["external"]["chunk_images"])
     shards, tick, done = Shards(art / "images"), time.time(), 0
     for number, ids in enumerate(parts[rank::ranks], 1):
         if not finished(folder, ids, identity):
@@ -275,6 +280,11 @@ def outer(args):
     ranks = len(gpus) if args.stage == "v2" else 1
     env = os.environ | {"PYTHONPATH": str(ROOT / "src"), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
                         "HF_HUB_DISABLE_PROGRESS_BARS": "1", "TOKENIZERS_PARALLELISM": "false"}
+    if ranks > 1:  # one download for all processes
+        subprocess.run([str(python), "-c", "import json, sys; from st3.exp038_gpu import fetch_snapshot; "
+                        "fetch_snapshot(json.loads(sys.argv[1]))", json.dumps(config()["v2"])],
+                       env=env | {"HF_HOME": "/tmp/hf"}, check=True)
+        print(f"weights: {time.time() - tick:.0f} s", flush=True)
     calls = [subprocess.Popen([str(python), "-u", __file__, args.stage, "--art", str(args.art), "--rank", str(r), "--ranks",
                                str(ranks), "--out", str(out)], env=env | {"CUDA_VISIBLE_DEVICES": str(r)}) for r in range(ranks)]
     while any(c.poll() is None for c in calls):
@@ -290,7 +300,7 @@ def outer(args):
         cfg = config()
         folder = out / "v2"
         folder.mkdir()
-        for ids in chunks([int(i) for i in (ROOT / "data/ids.txt").read_text().split()], cfg["external"]["chunk_images"]):
+        for ids in selections(ROOT / "data/ids.txt", cfg["external"]["chunk_images"]):
             for end in ("npy", "json"):
                 name = f"{chunk_name(ids)}.{end}"
                 (folder / name).write_bytes((args.art / "v2" / name).read_bytes())

@@ -394,7 +394,7 @@ def test_the_uploaded_bundle_runs_every_gpu_stage(tmp_path, monkeypatch):
     np.savez(extra / "gate.npz", keys=np.array(gate), v2=sealed, clip=sealed)
     (extra / "extra/p.jpg").write_bytes(picture(1))
     (extra / "batch.txt").write_text("8")
-    (extra / "ids.txt").write_text(" ".join(map(str, range(0, 1300, 2))))
+    (extra / "ids.txt").write_text(" ".join(map(str, range(0, 1300, 2))) + "\n1 3 5")
     with tarfile.open(extra / "competition_copies.tar", "w") as tar:
         info = tarfile.TarInfo("a.jpg")
         info.size = len(picture(2))
@@ -437,6 +437,7 @@ def test_the_uploaded_bundle_runs_every_gpu_stage(tmp_path, monkeypatch):
         embed.stage_v2(cfg, art, out, job / "data", 0, rank, 2, lambda: None)
     order, values, identity = fit_job.load_chunks(art / "v2", list(range(0, 1300, 2)), cfg)
     assert order == list(range(0, 1300, 2)) and identity["batch"] == 8
+    assert fit_job.load_chunks(art / "v2", [1, 3, 5], cfg)[0] == [1, 3, 5]
     shards = embed.Shards(art / "images")
     assert np.abs(values - fake([embed.rgb(shards[i]) for i in order])).max() < 1e-3
     for value in embed.Shards(art / "images").open.values():

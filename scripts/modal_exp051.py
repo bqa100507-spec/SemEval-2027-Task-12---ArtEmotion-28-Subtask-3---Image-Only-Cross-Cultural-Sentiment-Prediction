@@ -30,7 +30,9 @@ TASKS = {"prepare": CPU | {"command": "scripts/exp051_prepare.py", "timeout": "1
          "votes": CPU | {"cpu": 2, "memory": 4096, "command": "scripts/exp051_votes.py", "timeout": "10m"},
          "clip": GPU | {"command": EMBED + "clip", "gpu": "A10", "timeout": "45m"},
          "bench_a10": GPU | {"command": EMBED + "bench", "gpu": "A10", "timeout": "25m"},
-         "bench_a100": GPU | {"command": EMBED + "bench", "gpu": "A100-40GB", "timeout": "20m"}}
+         "bench_a100": GPU | {"command": EMBED + "bench", "gpu": "A100-40GB", "timeout": "20m"},
+         "v2": {**GPU, "cpu": 32, "memory": 65536, "command": EMBED + "v2", "gpu": "A100-40GB", "gpu_count": 4,
+                "timeout": "35m"}}
 RETRY = 3 * 3600
 QUOTA = "Quota exceeded"
 CODE = ("configs/exp051.json", "configs/exp010.json", "configs/exp045.json", "scripts", "src")

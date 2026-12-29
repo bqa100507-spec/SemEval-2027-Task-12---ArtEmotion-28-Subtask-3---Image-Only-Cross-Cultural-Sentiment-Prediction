@@ -38,11 +38,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("chunks", "table", "votes", "clip", "competition-clip", "competition-v2", "output"):
         p.add_argument(f"--{name}", type=Path, required=True)
-    p.add_argument("--ids", type=Path, required=True, help="The embedded ids, one selection")
+    p.add_argument("--ids", type=Path, nargs="+", required=True, help="The embedded selections")
     a = p.parse_args()
     cfg = json.loads((ROOT / "configs/exp051.json").read_text(encoding="utf-8"))
-    ids = [int(i) for i in a.ids.read_text().split()]
-    order, values, identity = load_chunks(a.chunks, ids, cfg)
+    loaded = [load_chunks(a.chunks, [int(i) for i in f.read_text().split()], cfg) for f in a.ids]
+    order, values, identity = sum((l[0] for l in loaded), []), np.concatenate([l[1] for l in loaded]), loaded[0][2]
+    if any(l[2] != identity for l in loaded):
+        raise ValueError("The selections were embedded differently")
     table = pd.read_csv(a.table, keep_default_na=False).set_index("id")
     if table.loc[order].reason.ne("").any():
         raise ValueError("An excluded painting was embedded")
