@@ -69,7 +69,8 @@ class Run:
         self.wait(ref)
 
     def update(self, folder, key, member):
-        """A new version of an existing private dataset; done when Kaggle serves the new ``member``."""
+        """A new version of an existing private dataset; done when Kaggle serves the new ``member``.
+        Kaggle unpacks an uploaded ZIP, so ``member`` can be a file inside the only ZIP of the folder."""
         record = self.state[key]
         files = {f.name: sha(f) for f in sorted(folder.iterdir()) if f.name != "dataset-metadata.json"}
         if files == record["files"]:
@@ -83,11 +84,20 @@ class Run:
         self.save(**{key: {"ref": record["ref"], "files": files,
                            "history": [*record.get("history", []), {"files": record["files"], "note": "replaced"}]}})
         self.wait(record["ref"])
+        self.confirm(folder, key, member)
+
+    def confirm(self, folder, key, member):
+        record = self.state[key]
+        if member in record["files"]:
+            wanted = record["files"][member]
+        else:
+            with zipfile.ZipFile(next(folder.glob("*.zip"))) as z:
+                wanted = hashlib.sha256(z.read(member)).hexdigest()
         for _ in range(60):
             target = self.folder / f"january/served_{key}"
             shutil.rmtree(target, ignore_errors=True)
             kaggle("datasets", "download", record["ref"], "-f", member, "-p", target, timeout=1800)
-            if served(target, member) == files[member]:
+            if served(target, member) == wanted:
                 return log(f"{record['ref']} serves the new {member}")
             time.sleep(30)
         raise CliError(f"{record['ref']} still serves another {member}")
@@ -120,7 +130,7 @@ class Run:
         self.create(TEST, self.test_folder(), "test")
 
     def update_test(self):
-        self.update(self.test_folder(), "test", "january_inputs.zip")
+        self.update(self.test_folder(), "test", "january_inputs.json")
 
     def test_folder(self):
         folder = self.folder / "january/test_dataset"
