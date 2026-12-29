@@ -5,7 +5,8 @@
 P2 run's train-only NE exactly. The fit of the external model is not bit-exact between machines or thread counts, so the
 wiring checks put a given fitted model (``--fitted``) in the place of that one call; the program in the package has no
 such option. ``reference``: train + val on the rehearsal list, with sealed features for the 85
-Development pictures and the external features for the 200 external ones; gives the reference for the Kaggle rehearsal.
+Development pictures and the external features for the 200 external ones; gives the reference for the Kaggle rehearsal. ``rerun``: the
+NE stage again on the features and C6 values that the Kaggle run exported.
 """
 
 import argparse
@@ -75,6 +76,8 @@ def inference_folder(folder, inputs, features, c6, abc):
 def child(fitted, arguments):
     """The packaged program with ``fit_external`` replaced by a stored model. For checks only."""
     script = Path(arguments[0])
+    for name in [n for n in sys.modules if n.split(".")[0] == "st3" or n.startswith(("run_exp", "deploy_exp", "package_exp"))]:
+        del sys.modules[name]  # this checkout's copies, imported at the top
     sys.path[:0] = [str(script.parents[1] / "src"), str(script.parent)]
     import deploy_exp051 as program
 
@@ -109,15 +112,28 @@ def main():
     if sys.argv[1] == "--child":
         return child(sys.argv[2], sys.argv[3:])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stage", choices=("replay", "reference"))
+    p.add_argument("stage", choices=("replay", "reference", "rerun"))
     for name in ("package", "exp046", "bundles", "base", "overlay", "score", "c6-trainval", "rehearsal", "receipt", "work"):
         p.add_argument(f"--{name}", type=Path, required=True)
+    p.add_argument("--audit", type=Path, help="rerun: the audit folder of the Kaggle run")
     p.add_argument("--fitted", type=Path, help="A fitted external model (npz) in place of a new fit")
     args = p.parse_args()
     tick = time.time()
     args.work.mkdir(parents=True)
     package = unpack(args.package, args.work / "package")
     abc_package = unpack(args.exp046, args.work / "abc_package")
+    if args.stage == "rerun":
+        kept = read(args.audit / "inference_receipt.json")
+        shutil.copytree(args.audit, args.work / "inference")
+        grid = args.audit.parent / "exp046/st3_fullgrid_predictions.csv"
+        shutil.copyfile(grid, args.work / "inference/grid.csv")
+        out, frame = deploy(args, package, abc_package, args.work / "inference", args.audit.parent / "exp046" / kept["primary"],
+                            "trainval", "rerun")
+        shutil.copyfile(next(out.glob("rehearsal_*.zip")), args.receipt.with_name("rerun_NE.zip"))
+        write(args.receipt, {"status": "PASS", "stage": "rerun", "seconds": time.time() - tick,
+                             "receipt": read(out / "exp051_receipt.json")})
+        print(args.receipt.with_name("rerun_NE.zip"))
+        return 0
     ctx = r46.context(args.base, args.overlay, args.work / "ctx")
     sealed, dev = r42.features_for(ctx), r45.dev_pairs(ctx)
     names = (*plan46.ENCODERS, plan46.ARM)

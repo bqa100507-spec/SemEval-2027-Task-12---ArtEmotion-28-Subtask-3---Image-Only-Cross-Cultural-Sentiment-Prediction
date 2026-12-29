@@ -88,6 +88,12 @@ def external_files(args):
     return {n: sha(args.output / n) for n in sorted(EXTERNAL.values())}, len(names)
 
 
+def seal(files):
+    """The ZIP bytes with the member list that the notebook's ``unpack_package`` requires."""
+    files = files | {"export_manifest.json": p46.as_json({"files": {n: p46.digest(files[n]) for n in sorted(files)}})}
+    return p46.zip_bytes(files)
+
+
 def build(args):
     source = subprocess.check_output(["git", "rev-parse", args.revision], cwd=ROOT, text=True).strip()
     names = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", source, *SOURCES], cwd=ROOT, text=True).split()
@@ -106,7 +112,7 @@ def build(args):
             "abc_package_json_sha256": sha(abc), "external_paintings": kept, "external_files": external,
             "files": {n: p46.digest(files[n]) for n in sorted(files)}}
     files[META] = p46.as_json(meta)
-    packed = p46.zip_bytes(files)
+    packed = seal(files)
     target = args.output / "exp051_january.b64"
     target.write_bytes(base64.encodebytes(packed))
     receipt = {"zip_sha256": p46.digest(packed), "b64_sha256": sha(target), "zip_bytes": len(packed), "source": source,

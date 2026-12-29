@@ -198,3 +198,21 @@ def test_the_exp046_cells_are_unchanged():
     assert "exp051" not in "".join(new[1:6]).lower().replace("# the abc zip first: copy it under its own name and check "
                                                               "it before anything of exp-051 is opened.", "")
     assert "SESSION_HOURS = 4" in new[0] and "REHEARSAL = False" in new[0] and "AUTHORIZE_RUN = False" in new[0]
+
+
+def test_the_notebook_unpacks_a_built_package(tmp_path):
+    """The real ``unpack_package`` cell on the real ``seal``: a package without a member list never reaches NE."""
+    import base64
+
+    import package_exp051 as packager
+
+    source = next(c for c in cells() if "def unpack_package" in c)
+    source = source[source.index("def unpack_package"):source.index("if not AUTHORIZE_RUN")]
+    names = {"base64": base64, "hashlib": hashlib, "shutil": shutil, "zipfile": zipfile, "json": json, "Path": Path}
+    exec(source, names)
+    files = {"exp051_january_package.json": b"{}\n", "runtime/scripts/a.py": b"pass\n"}
+    packed = packager.seal(files)
+    assert packed == packager.seal(dict(reversed(files.items())))
+    (tmp_path / "p.b64").write_bytes(base64.encodebytes(packed))
+    folder = names["unpack_package"](tmp_path / "p.b64", hashlib.sha256(packed).hexdigest(), tmp_path / "out/package")
+    assert {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()} == files
