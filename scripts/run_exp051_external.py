@@ -208,6 +208,10 @@ def main():
     a.output.mkdir(parents=True)
     result = {"stage": a.stage, "label": "NOT_FOR_SUBMISSION", "external": receipt["fit"], "replay": replay, "fits": fitted,
               "checks": checks, "report": report}
+    if a.stage == "gate":
+        numbers = {r: checks["checks"][r]["numbers"] for r in rows[1:]}
+        result["pilot_gate"] = plan.pilot_gate(
+            {r: (n["filtered_contrast_delta"], n["filtered_fold_wins"]) for r, n in numbers.items()}, cfg)
     if a.stage == "score":
         nested = plan48.nested_crossfit(gold, table, rows[1:], cfg)
         result |= {"nested": nested, "decision": plan48.final_decision(checks, nested)}
@@ -230,7 +234,7 @@ def main():
         "experiment": "EXP-051", "stage": a.stage, "source": a.source, "config_sha256": sha(ROOT / "configs/exp051.json"),
         "platform": platform.platform(), "numpy": np.__version__, "seconds": time.time() - tick,
         "files": {p.name: sha(p) for p in sorted(a.output.iterdir())}})
-    print(json.dumps({"checks": checks["checks"], "scales": {k: v["scale"] for k, v in fitted["scales"].items()}}, indent=1))
+    print(json.dumps({"checks": checks["checks"], "pilot_gate": result.get("pilot_gate"), "scales": {k: v["scale"] for k, v in fitted["scales"].items()}}, indent=1))
 
 
 if __name__ == "__main__":
