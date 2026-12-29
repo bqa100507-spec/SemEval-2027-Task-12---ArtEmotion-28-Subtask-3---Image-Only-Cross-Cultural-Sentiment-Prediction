@@ -20,6 +20,8 @@ import exp051_prepare as prepare  # noqa: E402
 from st3 import exp050 as plan50  # noqa: E402
 from st3 import exp051 as plan  # noqa: E402
 from st3 import exp051_external as external  # noqa: E402
+from st3 import exp051_model as model  # noqa: E402
+from st3.exp046 import EMOTIONS  # noqa: E402
 from st3.competition_stack import ENCODERS  # noqa: E402
 from st3.data import KEYS  # noqa: E402
 
@@ -204,3 +206,84 @@ def test_preparation_stores_one_picture_per_painting_without_emotions(tmp_path):
     for w, h in sizes:
         assert prepare.smart_size(h, w) == (h, w)  # V2 does not resize the stored picture again
     assert fetched == ["labels.csv", "wikiart.zip"]
+
+
+# The external emotion model and the two arms.
+
+LANGUAGES = ("english", "arabic", "chinese")
+
+
+@pytest.fixture(scope="module")
+def outside():
+    """1,500 external paintings whose votes follow a known linear rule."""
+    rng, x = np.random.default_rng(8), pictures(1500, 8, 16)
+    names, true, rows = [f"e{i:04d}" for i in range(1500)], rng.normal(size=(3, 8, 16)) * 3, []
+    for l, language in enumerate(LANGUAGES):
+        p = np.exp(x @ true[l].T)
+        for i, q in enumerate(p / p.sum(1, keepdims=True)):
+            rows += [(names[i], language, e, n) for e, n in zip(EMOTIONS, rng.multinomial(5, q)) if n]
+    votes = pd.DataFrame(rows, columns=["painting", "language", "emotion", "votes"])
+    features = pd.DataFrame(x, index=names)
+    fitted, receipt = model.fit_external(features, votes, CONFIG["external_model"], LANGUAGES)
+    return features, votes, true, fitted, receipt
+
+
+def test_the_external_model_learns_and_standardizes(outside):
+    features, _, true, fitted, receipt = outside
+    phi = fitted.phi(features.to_numpy())
+    assert phi.shape == (1500, 24) and np.allclose(phi.mean(0), 0) and np.allclose(phi.std(0), 1)
+    assert receipt["held_out"] == 300
+    for i, language in enumerate(LANGUAGES):
+        r = receipt[language]
+        assert min(r["held_out_loss"].values()) < r["held_out_loss_of_the_vote_shares"] - .05
+        assert r["penalty"] in CONFIG["external_model"]["penalties"]
+        z = features.to_numpy() @ true[i].T
+        got = phi[:, 8 * i:8 * i + 8]
+        assert min(np.corrcoef(got[:, e], z[:, e] - z.mean(1))[0, 1] for e in range(8)) > .8
+    assert np.array_equal(fitted.phi(features.to_numpy()[:1]), phi[:1]) or np.allclose(
+        fitted.phi(features.to_numpy()[:1]), phi[:1], atol=1e-10)
+
+
+def test_the_gradient_of_the_external_head_is_right():
+    rng, x = np.random.default_rng(1), pictures(60, 1, 5).astype(np.float64)
+    counts = rng.integers(0, 4, (60, 8)).astype(float)
+    rule = {"ftol": 0, "gtol": 1e-9, "maxiter": 5000, "max_final_gradient": 1e-5}
+    theta, _ = model.fit_language(x, counts, 1e-2, rule)
+
+    def objective(t):
+        return model.loss_of(x @ t[:, :-1].T + t[:, -1], counts) + .5 * 1e-2 * np.sum(t[:, :-1] ** 2)
+
+    best = objective(theta)
+    assert all(objective(theta + 1e-3 * rng.normal(size=theta.shape)) > best for _ in range(50))
+
+
+def test_votes_must_belong_to_kept_paintings(outside):
+    features, votes, *_ = outside
+    with pytest.raises(ValueError):
+        model.count_table(votes, features.index[:-1], LANGUAGES)
+    with pytest.raises(ValueError):
+        model.count_table(votes.assign(emotion="something else"), features.index, LANGUAGES)
+
+
+def test_scale_zero_is_abc_and_other_scales_only_add_a_block():
+    v2, phi = pd.DataFrame(pictures(6, 2, 10), index=list("abcdef")), pd.DataFrame(pictures(6, 3, 24) * 4, index=list("fedcba"))
+    assert model.with_block(v2, phi, 0) is v2
+    out = model.with_block(v2, phi, 2)
+    assert np.array_equal(out.iloc[:, :10].to_numpy(), v2.to_numpy(dtype=np.float64))
+    assert np.allclose(np.linalg.norm(out.iloc[:, 10:], axis=1), 2)
+    assert np.allclose(out.loc["a"].iloc[10:], phi.loc["a"] / 4 * 2)
+
+
+def test_the_five_block_similarity_is_the_mean_of_five_cosines():
+    names = list("abcde")
+    blocks = [pictures(5, s, 7).astype(np.float64) for s in range(4)]
+    phi = pd.DataFrame(pictures(5, 9, 24) * 3, index=names)
+    space = pd.DataFrame(np.hstack(blocks) / 2, index=names)
+    got = model.five_block_space(space, phi).to_numpy()
+    unit = phi.to_numpy() / np.linalg.norm(phi, axis=1, keepdims=True)
+    assert np.allclose(got @ got.T, np.mean([b @ b.T for b in (*blocks, unit)], axis=0), atol=1e-6)
+
+
+def test_the_smaller_scale_wins_a_tie():
+    assert model.choose_scale({0: .4, .5: .4, 1: .39, 2: .4}) == 0
+    assert model.choose_scale({0: .4, .5: .41, 1: .41, 2: .3}) == .5

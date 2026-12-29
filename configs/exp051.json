@@ -66,7 +66,8 @@
    2
   ],
   "inner_folds": 4,
-  "inner_seed": 205102
+  "inner_seed": 205102,
+  "choice": "filtered Contrast of the mean of the three V2 heads on the inner folds; the smaller scale on a tie"
  },
  "M": {
   "similarity": "mean of five cosines: the four ABC blocks and phi"
@@ -120,5 +121,28 @@
  "inputs": {
   "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
   "exp046_january_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733"
+ },
+ "external_model": {
+  "emotions": "the eight binary-mappable emotions, vote counts as weights",
+  "penalties": [
+   1e-06,
+   3e-06,
+   1e-05,
+   3e-05,
+   0.0001,
+   0.0003,
+   0.001
+  ],
+  "objective": "vote-weighted mean log loss + penalty/2 * squared weights, unpenalised intercepts, one softmax per language",
+  "held_out_share": 0.2,
+  "split_seed": 205104,
+  "choice": "one penalty per language with the lowest held-out loss, the larger penalty on a tie; then one refit on all external paintings",
+  "phi": "24 logits standardized with the mean and SD of the external paintings",
+  "optimizer": {
+   "ftol": 1e-09,
+   "gtol": 1e-06,
+   "maxiter": 2000,
+   "max_final_gradient": 0.0001
+  }
  }
 }
