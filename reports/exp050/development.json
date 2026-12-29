@@ -1,0 +1,93 @@
+{
+  "used_for_selection": false,
+  "replay": {
+    "final": {
+      "rows": 849,
+      "rows_differing": 0,
+      "max_abs_difference": 0.0
+    }
+  },
+  "scores": {
+    "ABC": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "T1": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "T2": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "T3": {
+      "full": {
+        "cultural_contrast": 0.4943163224656188,
+        "log_loss": 0.7200105138576439
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4797319928760036,
+        "log_loss": 0.7406711671796568
+      }
+    },
+    "T12": {
+      "full": {
+        "cultural_contrast": 0.49347187642685086,
+        "log_loss": 0.7194207560395407
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48011197050317034,
+        "log_loss": 0.7403077658223843
+      }
+    },
+    "T13": {
+      "full": {
+        "cultural_contrast": 0.49407418215128823,
+        "log_loss": 0.7194375518916306
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4801299223161974,
+        "log_loss": 0.7401892933827886
+      }
+    },
+    "T23": {
+      "full": {
+        "cultural_contrast": 0.4943163224656188,
+        "log_loss": 0.7200105138576439
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4797319928760036,
+        "log_loss": 0.7406711671796568
+      }
+    },
+    "T123": {
+      "full": {
+        "cultural_contrast": 0.49407418215128823,
+        "log_loss": 0.7194375518916306
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4801299223161974,
+        "log_loss": 0.7401892933827886
+      }
+    }
+  },
+  "stop_and_look_for_a_bug": false
+}

@@ -1,0 +1,25 @@
+{
+  "experiment": "EXP-050",
+  "source": "e208852",
+  "arms": [
+    "T1",
+    "T2",
+    "T3"
+  ],
+  "t2_alone": false,
+  "config_sha256": "c5c7acb49281b34ca2c8be20617f3aa9e1ad4cb8d25eda85ba53fec3dc763f8a",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.12.10",
+  "numpy": "2.2.6",
+  "seconds": 6157.012187957764,
+  "files": {
+    "development/development.json": "0c8c9fa2b8fc10ac473073973c08aa6a207f050177f7afff2b601c2fdf334631",
+    "development/predictions.csv": "e94e017ec7fc5c39180a8f21d956f6c6d52dff0cc3a51938800c8f2af4a5866b",
+    "fits.json": "e661cfab1d3b7664cc326bd64ca67e2062bd6aab55cde6bebf7978a242a455f0",
+    "p2/k1.csv": "24b34f54009cd1b2f54ce143132ac9f2afdcc33f3a714d98833eb49e8c6153f4",
+    "p2/p2.json": "2b5df377c5fd6068048aa66dac6beaf3cc2e6be5d1afe63274b60e0762869656",
+    "p2/painting_contrast.csv": "3dacaf125a42c192d2eff137ed1eb9ee65de65c4f1714789ffb70e5eb34dccc3",
+    "p2/rows.csv": "6acc9e9d4b0d3c24dd5fdfd512804ffee762e64d067a3aa4f5d507370f9c6c91",
+    "p2/standalone.json": "f6e8ae86762206cf8d5979de74e76f7094e7a414ad7c2ac2fc100f13ff8f7ea0"
+  }
+}
