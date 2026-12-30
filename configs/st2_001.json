@@ -1,0 +1,55 @@
+{
+  "experiment": "ST2-001",
+  "title": "ST2 on top of frozen ST3 (CPU only)",
+  "owner_request": "2026-12-26",
+  "organizer": {
+    "revision": "f9a13c86e760fb3cd4de64e2a46a287de6c35c76",
+    "scorer_sha256": "34b07b9ab93abb883304abf029f8a75176eab03d9d720833243d68288ee4e6b2",
+    "test_sha256": "56f74a5e8dd2df1d2c2677ea0bbfed3ac0ce7b1f6e7f95eb7e81b2ad06f56908",
+    "reference_sha256": "65ced221471d0e62e04bcd63e89125b4ef5b989b8d7c456dfd068b9611ad83de",
+    "annotations_sha256": "070194c3f786a8116e1a02bbe30bea8ac1d4f42404b4a56649bc667a489b7787"
+  },
+  "st3": {
+    "system": "EXP-046 ABC",
+    "p2": {"file": "exp046/run2/p2/rows.csv", "column": "ABC", "kind": "out-of-fold on the P2 folds"},
+    "development": {"file": "exp046/run2/development/predictions.csv", "column": "ABC", "kind": "train-only"},
+    "test": "st3_fullgrid_predictions.csv, column p_primary, from the 10 January run"
+  },
+  "seed": 20270117,
+  "draws": 5,
+  "kappa_grid": [3, 10, 30, 100, 300, 1000],
+  "tau_grid": [0, 0.25, 0.5, 1, 2, 4, 8],
+  "ridge_grid": [10, 30, 100, 300, 1000, 3000],
+  "bootstrap": {"replicates": 2000, "seed": 20270118},
+  "scenarios": {
+    "official": "primary: floor(L/2) languages revealed, languages drawn with the propensities fitted to the official Development input",
+    "uniform": "sensitivity: same number, languages drawn uniformly, as the README describes",
+    "test_like": "sensitivity: official reveal, but English, Arabic and Chinese are never targets (README rule for the Evaluation phase)"
+  },
+  "test_like_excluded": ["English", "Arabic", "Chinese"],
+  "systems": {
+    "S0": "official source/prior blend",
+    "S0m": "official multi-source logistic regression without image (port)",
+    "S1": "mean of the revealed shares, weight R/(R+tau), toward the target-language prior",
+    "S2": "ST3 only",
+    "S3": "kriging, language prior as the mean",
+    "S4": "kriging, ST3 as the mean",
+    "S5": "S4 with a logit offset and temperature per target language, ridge toward (0, 1)"
+  },
+  "definitions": {
+    "metric": "official ST2 log loss: pair means, then target means, then macro over ranked targets; the unmodified organizer scorer",
+    "cv_log_loss": "P2 paintings, five outer folds, everything fitted on the other four, hyperparameters by an inner cross-fit; the official metric on all five folds together, averaged over the reveal draws",
+    "fold_delta": "the same on the paintings of one fold",
+    "S5_cv": "S5 table and ridge cross-fitted over the outer-fold S4 predictions",
+    "S5_nested": "S5 table and ridge fitted only on S4 predictions made inside the four training folds"
+  },
+  "decision": {
+    "reference": "S4",
+    "simpler": "if S0, S0m, S1, S2 or S3 has a lower cv_log_loss than S4, the lowest of them is selected and S5 is not considered",
+    "S5_min_gain_bits": 0.002,
+    "S5_min_folds": 4,
+    "S5_nested": "S4 minus S5_nested must be above 0",
+    "scenario": "official",
+    "development": "report only"
+  }
+}

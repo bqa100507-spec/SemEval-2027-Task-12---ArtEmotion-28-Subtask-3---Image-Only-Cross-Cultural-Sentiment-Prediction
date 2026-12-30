@@ -1,0 +1,13 @@
+{
+ "selected": "ABD",
+ "options": {
+  "A": "current",
+  "gamma": 0.5,
+  "c_main": 1,
+  "c_other": 1
+ },
+ "ridge": 1000,
+ "strength": 0,
+ "chosen_on": "all of P2, five-fold CV, test_like; frozen for the January refit",
+ "source": "runs/st2_002/run/development_models.json"
+}
