@@ -1,0 +1,141 @@
+{
+ "experiment": "EXP-052",
+ "title": "External paintings used better in ST3: phi in the encoder heads (F), richer external features psi (R), seven looks (T)",
+ "owner_approval": "2026-12-31",
+ "parent": "ST2-002 closure 12e8af2",
+ "deadlines": {
+  "r_complete": "2027-01-03",
+  "decide": "2027-01-04",
+  "rule": "if R is not complete by 3 January the decision uses F, T and FT; not decided by 4 January means NO_CHANGE"
+ },
+ "reference": "NE of EXP-051: correction (128, 0.05, 5), its neighbour space and n >= 5 bank, C6-4B, weights 0.5/0.5 and 0.8/0.2, all unchanged in every row",
+ "research_label": "NOT_FOR_SUBMISSION",
+ "rows": [
+  "F",
+  "R",
+  "T",
+  "FR",
+  "FT",
+  "RT",
+  "FRT"
+ ],
+ "phi": {
+  "scales": [
+   0,
+   0.5,
+   1,
+   2
+  ],
+  "note": "the unit phi block times the scale, as in arm E of EXP-051. V2 heads: one scale for the mean of the three heads. Arm F: one scale per encoder, from the filtered Contrast of that encoder's own head. Arm T repeats the choice of the V2 heads on the seven-look feature"
+ },
+ "psi": {
+  "sources": [
+   "mlp",
+   "text",
+   "both"
+  ],
+  "scales": [
+   0,
+   0.5,
+   1
+  ],
+  "note": "the unit psi block times the scale behind the chosen V2 + phi (or encoder + phi) feature; both: the two unit blocks side by side, scaled together to unit length. Seven options per block (scale 0 is one option); the option listed first wins an exact tie. Every encoder has its own choice"
+ },
+ "inner_choice": {
+  "folds": 4,
+  "seed": 205102,
+  "score": "filtered Contrast on the inner folds of the outer-training paintings"
+ },
+ "looks": {
+  "source": "the sealed seven-look V2 mean of EXP-050, normalized again",
+  "use": "V2 heads only, for fitting and prediction; phi, psi and the neighbour space keep the original picture"
+ },
+ "external_model": {
+  "data": "the 69,514 kept external paintings of EXP-051 and their votes; the exclusion is checked again before the fit",
+  "split_seed": 205104,
+  "held_out_share": 0.2,
+  "mlp": {
+   "hidden": 128,
+   "dropout": 0.2,
+   "learning_rate": 0.0001,
+   "weight_decay": 0.01,
+   "batch": 512,
+   "patience": 5,
+   "maximum_epochs": 100,
+   "seeds": [
+    205201,
+    205202,
+    205203
+   ],
+   "components": 96,
+   "note": "AdamW on V2 times sqrt(4096); the loss is the sum over the three languages of the vote-weighted mean log loss; the epoch with the lowest held-out loss is kept (no refit). psi-mlp is the PCA, without whitening, of the 3 x 128 hidden units side by side, fitted on external paintings"
+  },
+  "text": {
+   "components": 32,
+   "penalties": [
+    1e-06,
+    3e-06,
+    1e-05,
+    3e-05,
+    0.0001,
+    0.0003,
+    0.001
+   ],
+   "note": "mean caption embedding per painting and language, PCA to 32 components per language, ridge from V2; penalty per language by held-out squared error with a PCA of the other paintings, then PCA and ridge on all. psi-text is the 96 predictions minus their external mean"
+  }
+ },
+ "caption_encoder": {
+  "model": "intfloat/multilingual-e5-base",
+  "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+  "license": "MIT",
+  "files": [
+   "config.json",
+   "model.safetensors",
+   "sentencepiece.bpe.model",
+   "special_tokens_map.json",
+   "tokenizer.json",
+   "tokenizer_config.json"
+  ],
+  "weights_sha256": "a18a44fad1d0b46ded15928144138cff1135d5cc8233bdd90be5f18822de09a7",
+  "prefix": "query: ",
+  "pooling": "mean over the attention mask, then L2",
+  "max_length": 128,
+  "batch": 256,
+  "width": 768
+ },
+ "external_look": "Before this file was committed the MLP was tried with seed 1 on external held-out paintings only: learning rate/weight decay 1e-3/0.01, 3e-4/0.01, 3e-4/1 and 1e-4/0.01 gave summed losses 4.4855, 4.4732, 4.4734 and 4.4699 (linear phi model 4.4728). No P2 or Development score was seen",
+ "test_like_excluded": [
+  "English",
+  "Arabic",
+  "Chinese"
+ ],
+ "threads": 2,
+ "decision": {
+  "reference": "NE",
+  "minimum_filtered_gain": 0.001,
+  "minimum_fold_wins": 4,
+  "maximum_log_loss_delta": 0.003,
+  "tie_tolerance": 0.0005,
+  "tie_order": [
+   "F",
+   "T",
+   "R",
+   "FT",
+   "FR",
+   "RT",
+   "FRT"
+  ],
+  "bootstrap_seed": 205203,
+  "bootstrap_draws": 20000,
+  "trim_fraction": 0.05,
+  "nested": "the whole rule on four folds (4 of 4 fold wins); mean held-out filtered delta > 0"
+ },
+ "development_stop": 0.02,
+ "st2_side_report": "ST2 log loss of plain kriging S4N with each row as its mean; never used for the decision",
+ "inputs": {
+  "exp046_run_sha256": "c830cfd043830ad419453c22d9726b09b9333e5e464f57fb28b778f3b20512f3",
+  "exp051_run_sha256": "88995076f53be56c73d06361c1c733f7d8442ec7b346ed2621c8dc2ea694adf1",
+  "phi_sha256": "16eb63fefe94449117d63019d63d21ef605564bd7e5478990bf4c2dabddf3be5",
+  "looks_sha256": "489556f8371a02f62bf4ec30379f2a8bda760a2c22c2c8fe083f577edffb0e39"
+ }
+}
