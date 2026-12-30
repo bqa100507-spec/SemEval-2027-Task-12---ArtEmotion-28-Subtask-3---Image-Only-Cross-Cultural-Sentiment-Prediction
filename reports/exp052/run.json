@@ -1,0 +1,26 @@
+{
+  "experiment": "EXP-052",
+  "source": "d183824",
+  "rows": [
+    "F",
+    "R",
+    "T",
+    "FR",
+    "FT",
+    "RT",
+    "FRT"
+  ],
+  "r_missing": false,
+  "config_sha256": "8409535799147c7025b9b101ff3d16af94e9929d00d23c11ac21429222966602",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "numpy": "2.2.6",
+  "seconds": 65.50442028045654,
+  "files": {
+    "development.csv": "1d4fa6a7db00f4f0f018bdd60cab2656211d8ee23f7ce99c189e8931694905cc",
+    "development.json": "88b91334b95260612df199c61f8b3906295fd893870753e54c3cda254e5614e3",
+    "k1.csv": "5d5cb14792fc31b50fdd08b200e9aabe9c33f38b1a375c9d2f9c0d85e9eeb274",
+    "p2.json": "a21ecd1b8dfdbe83aab86f04ff2380188efd89c64e7cd334f1c8ae2a29c87044",
+    "painting_contrast.csv": "5058bf815ece89cc05196f08ce9652e9b9501838351fa2e20543e5a5e0b8fa08",
+    "rows.csv": "0368a844ddab5747bc6e030dfef5b6c9274c7f1f2cb9145df5466adb53aa150b"
+  }
+}
