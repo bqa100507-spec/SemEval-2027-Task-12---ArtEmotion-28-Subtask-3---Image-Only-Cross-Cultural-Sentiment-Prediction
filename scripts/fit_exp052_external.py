@@ -35,6 +35,8 @@ def load_external(args, cfg51):
     table = pd.read_csv(args.table, keep_default_na=False).set_index("id").loc[order]
     if table.reason.ne("").any() or any(part[2] != loaded[0][2] for part in loaded):
         raise ValueError("An excluded painting was embedded, or the selections were embedded differently")
+    identity = loaded[0][2]
+    del loaded  # the sorted copy below needs the memory
     with np.load(args.clip) as z:
         clip = z["values"][pd.Index(z["ids"]).get_indexer(order)]
     with np.load(args.competition_clip) as z:
@@ -44,7 +46,7 @@ def load_external(args, cfg51):
     place = names.argsort()
     votes = pd.read_csv(args.votes, keep_default_na=False)
     counts = linear.count_table(votes[votes.painting.isin(set(names))], names[place], tuple(cfg51["external"]["languages"]))
-    return x[place], names[place], counts, clean, loaded[0][2]
+    return x[place], names[place], counts, clean, identity
 
 
 def probe(z, counts, held, optimizer):
