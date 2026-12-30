@@ -19,7 +19,7 @@ The notebook in Git still holds a research model labelled `NOT_FOR_SUBMISSION`. 
    `exp046/st3_fullgrid_predictions.csv` has the same name but no `p_NE`. Do not use it for ST2.
 3. If NE failed, the first file is missing. Skip the refit. On 17 January the notebook names the ABC file by itself.
 
-## 11–16 January: clean refit (this computer, CPU, about an hour)
+## 11–16 January: clean refit (this computer, CPU, about 70 minutes)
 
 Ask Claude Code to do it, or run it by hand from the worktree of `codex/st2-002`. Replace `<output>` with the folder of step 2.
 

@@ -345,9 +345,11 @@ def main():
               "choice": report["choice"] == cv["choice_before_nested"]["selected"], "final": report["final"]["mine"] == selected,
               "nested_choices": all(v["mine"] == v["recorded"] for v in report["nested"].values()),
               "nested_mean": abs(mean - cv["nested"]["mean_held_out_gain"]) < 2e-6}
+    checks = {k: bool(v) for k, v in checks.items()}  # numpy booleans are not JSON
     report |= {"checks": checks, "state": "PASS" if all(checks.values()) else "FAIL", "seconds": time.time() - tick}
-    (RUNS / "st2_002/audit.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    print(json.dumps(report, indent=1))
+    text = json.dumps(report, indent=1, default=lambda v: v.item())
+    (RUNS / "st2_002/audit.json").write_text(text, encoding="utf-8")
+    print(text)
     if report["state"] != "PASS":
         raise SystemExit(1)
 
