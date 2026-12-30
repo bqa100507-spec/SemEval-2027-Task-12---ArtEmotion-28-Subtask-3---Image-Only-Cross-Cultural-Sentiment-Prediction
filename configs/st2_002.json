@@ -1,0 +1,57 @@
+{
+  "experiment": "ST2-002",
+  "title": "ST2 kriging on the EXP-051 NE grid, with four changes (CPU only)",
+  "owner_approval": "2026-12-30",
+  "parent": {"st3": "codex/exp051-external-art 210a34a", "st2": "codex/st2-001 cb379df", "safepoint_model_sha256_prefix": "d57e4749"},
+  "label": "NOT_FOR_SUBMISSION",
+  "label_note": "Every parameter fitted here rests on NE predictions of a research model whose external data may hold labels of hidden evaluation paintings. Only the selected row and its options may be used in January.",
+  "base": "configs/st2_001.json holds the organizer pins, folds, reveal seed, draws and kappa grid, unchanged",
+  "st3": {
+    "p2": {"file": "exp051/score/rows.csv", "sha256": "a025e6f376c37365112bfcff8579e47af9bd0a2e6579ec8eb68c212e66528f71", "columns": {"NE": "NE", "ABC": "ABC"}},
+    "development": {"file": "exp051/score/development.csv", "sha256": "1e8f82417605eb5fbde60b49b0ae2e87d148cb284ccc48c475eab6807ac212b6", "columns": {"NE": "NE", "ABC": "ABC"}},
+    "subfive": {
+      "file": "st2_002/subfive/subfive.csv",
+      "content": "out-of-fold K1' of NE and ABC for every pair with n >= 1, from the same outer heads and corrections",
+      "c6": "C6 has no fold model left for the pairs with n < 5 and needs a GPU, which this task excludes. There C6 is replaced by K1 + the additive (painting + language) mean of C6 - K1 over the n >= 5 pairs, then 0.8 K1 + 0.2 C6. No vote enters. Used only inside the covariance of arm A"
+    }
+  },
+  "scenarios": {
+    "test_like": "primary: official reveal pattern; English, Arabic and Chinese may be revealed but are never targets",
+    "official": "sensitivity: the same reveals, every hidden language is a target",
+    "uniform": "sensitivity: languages revealed uniformly, every hidden language is a target"
+  },
+  "primary": "test_like",
+  "scenario_note": "options, penalties and all parameters are fitted in the primary scenario only; the same fitted system is scored in the others",
+  "main_languages": ["English", "Arabic", "Chinese"],
+  "kappa_grid": [3, 10, 30, 100, 300, 1000],
+  "arms": {
+    "A": {"options": ["current", "weighted"],
+          "definition": "weighted: every pair with n >= 1. Cell weight w = (V0 + v/5)/(V0 + v/n), v the binomial variance of one vote, V0 the common residual variance of the n >= 5 pairs. Cross moments use w_a w_b. The diagonal uses w^2 h with h = (1 - 1/n)/0.8, so a pair with one vote adds nothing to a variance"},
+    "B": {"options": [0, 0.25, 0.5],
+          "definition": "residual = (m(1-m))^gamma z, z ~ (0, Sigma). Covariance moments and prediction both use the scaled residuals"},
+    "C": {"options": [0.5, 0.75, 1, 1.5, 2],
+          "definition": "factor on the binomial noise of a revealed share in the prediction, one for English/Arabic/Chinese sources and one for the others; the covariance keeps the plain binomial noise"},
+    "D": {"members": ["kriging", "S3", "ABC", "S0m", "learner"],
+          "definition": "logit mixture. S3 and ABC use the row's A, B, C options and their own kappa. S0m is the port of ST2-001. learner: ridge logistic, offset = kriging logit",
+          "learner_features": ["ST3 logit", "number of revealed languages", "mean revealed residual", "SD of the revealed residuals", "posterior variance", "target-language intercepts"],
+          "ridge_grid": [10, 30, 100, 300, 1000, 3000],
+          "strengths": ["only", 1000, 100, 10, 0],
+          "penalty": "strength / 2 * squared distance of the weights to kriging only, added to the summed binomial loss in nats (draws share the weight of one painting)"}
+  },
+  "option_choice": "A, B, C and kappa jointly: lowest primary log loss of the kriging alone, cross-fitted over the training folds; the first in grid order on a tie, current first. Then the learner's ridge, then the strength of D, each on cross-fitted predictions of the training folds",
+  "rows": ["A", "B", "C", "D", "AB", "AC", "AD", "BC", "BD", "CD", "ABC", "ABD", "ACD", "BCD", "ABCD"],
+  "row_note": "row names are the arm letters; the EXP-046 system is written S4 or mean ABC here",
+  "reference": "S4N",
+  "reference_stop_bits": 0.0005,
+  "decision": {
+    "minimum_gain_bits": 0.0005,
+    "bootstrap": {"replicates": 20000, "seed": 20270203, "lower_bound_above": 0},
+    "minimum_fold_wins": 4,
+    "not_worse_in": ["official", "uniform"],
+    "nested": "for each fold the whole rule runs on the other four folds (4 of 4 fold wins) and its choice is scored on the fifth; the mean gain must be above 0",
+    "tie_bits": 0.0003,
+    "tie_order": "fewer arms, then no D, then alphabetical",
+    "otherwise": "S4N"
+  },
+  "development": {"use": "report only", "stop_bits": 0.005}
+}
