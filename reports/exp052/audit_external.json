@@ -1,0 +1,16 @@
+{
+  "part": "external",
+  "status": "PASS",
+  "mismatches": [],
+  "largest_metric_difference": 0.0,
+  "psi_mlp_max_difference": 3.552713678800501e-15,
+  "psi_text_max_difference": 1.379452108096757e-14,
+  "held_out_r2": {
+    "english": 0.5362783959822934,
+    "arabic": 0.6642809373110474,
+    "chinese": 0.6791064747270497
+  },
+  "caption_rows": 1062329,
+  "kept": 69514,
+  "seconds": 251.46663212776184
+}

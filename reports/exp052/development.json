@@ -1,0 +1,86 @@
+{
+  "used_for_selection": false,
+  "scores": {
+    "NE": {
+      "full": {
+        "cultural_contrast": 0.4987188816721789,
+        "log_loss": 0.7165071295225821
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4858205881166826,
+        "log_loss": 0.7371821223364782
+      }
+    },
+    "F": {
+      "full": {
+        "cultural_contrast": 0.5016725847742579,
+        "log_loss": 0.7132800004338173
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48886712974590874,
+        "log_loss": 0.7329831169392527
+      }
+    },
+    "R": {
+      "full": {
+        "cultural_contrast": 0.49988793905001094,
+        "log_loss": 0.7160360127265235
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48710647046019834,
+        "log_loss": 0.7364953574736619
+      }
+    },
+    "T": {
+      "full": {
+        "cultural_contrast": 0.49927000353183904,
+        "log_loss": 0.7172973510569491
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4856938674574509,
+        "log_loss": 0.7377545669787314
+      }
+    },
+    "FR": {
+      "full": {
+        "cultural_contrast": 0.50872468000844,
+        "log_loss": 0.7106330201976416
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.4984927334519801,
+        "log_loss": 0.729822551132156
+      }
+    },
+    "FT": {
+      "full": {
+        "cultural_contrast": 0.5019492378335327,
+        "log_loss": 0.713841895023726
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48840175195700475,
+        "log_loss": 0.7333443208023637
+      }
+    },
+    "RT": {
+      "full": {
+        "cultural_contrast": 0.5020117682021373,
+        "log_loss": 0.7153278125721947
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.48917763166389217,
+        "log_loss": 0.7356302013956029
+      }
+    },
+    "FRT": {
+      "full": {
+        "cultural_contrast": 0.5100759245692515,
+        "log_loss": 0.7098495871075742
+      },
+      "evaluation_like": {
+        "cultural_contrast": 0.49962869481908867,
+        "log_loss": 0.7288822518864702
+      }
+    }
+  },
+  "stop_and_look_for_a_bug": false
+}
