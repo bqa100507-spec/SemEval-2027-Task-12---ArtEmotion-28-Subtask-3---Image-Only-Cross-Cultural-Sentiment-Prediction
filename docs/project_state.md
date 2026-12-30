@@ -45,7 +45,7 @@ P2 uses five grouped folds over 1,335 official training paintings and 13,600 pai
 
 ## Open experiment
 
-None. ST3 stays on EXP-046 ABC for the 10 January run.
+**ST2-002** (Subtask 2, CPU only, branch `codex/st2-002`, opened 30 December 2026): the ST2 kriging on the NE grid. ST3 is frozen on EXP-051 NE with EXP-046 ABC as the fallback.
 
 ## Completed experiments
 
@@ -56,6 +56,7 @@ None. ST3 stays on EXP-046 ABC for the 10 January run.
 
 - **EXP-048 — closed NO_CHANGE (2026-12-27).** Seven rows built from language-instructed V2 embeddings (H1), a C6-4B seed ensemble (H2) and a reduced-rank interaction (H3) were scored against EXP-046 ABC on P2. The best, H2, gives +0.000068 [−0.000412, +0.000548] filtered, 4/5 folds; the rule needs a lower bound above 0. The other six lose Contrast. ABC replay exact, leak test 0.0, audit 0 mismatches. Three private Kaggle runs, all COMPLETE. [Report](../reports/exp048_final.md)
 
+- **ST2-001 — closed, S4 selected (2026-12-26), CPU only.** Subtask 2, separate from ST3. Kriging over the revealed languages with EXP-046 ABC as the prior mean: CV 0.638404 bits, 0.0339 [0.0273, 0.0424] better than ST3 alone, 5/5 folds. Development 0.688627 against 0.795384 for the official blend (report only, not hosted). The calibration S5 failed its rule. [Report](../reports/st2_001_final.md) · [Task](st2_task.md)
 - **EXP-047 — closed 2026-12-25, Q3 selected by the rule, not adopted (owner, 2026-12-26), CPU only.** Q3 gained only +0.000912 on P2 [−0.000848, +0.002706] and lost 0.0090 on Development [−0.018636, −0.000012]; the owner's precision-weighted combination of the two is about +0.0005. It is also the third neighborhood-correction change that raised P2 and lowered Development, after the EXP-038 and EXP-042 watch items. For correction changes, this disagreement is treated as a real risk. The owner overrides the rule toward NO_CHANGE; this keeps the conservative option and does not pick a row from Development data. Neighborhood bank from all pairs with at least one vote, C6 weight still 0.20. P2 filtered +0.000912 [−0.000848, +0.002706] over EXP-046 ABC, 5/5 folds; Development −0.0090, report only (0.484472 against 0.493472). Nested mean +0.000914. Leak test passes on all folds, audit 0 mismatches. Only the bank changes in the January package. [Report](../reports/exp047_final.md)
 - **EXP-046 — closed CHANGED → ABC (2026-12-25), CPU only.** K1 heads trained on all pairs with at least one vote, plus a cubic-kernel and an 8-emotion V2 head. P2 filtered 0.486271 against 0.475617 for R1, 5/5 folds; nested mean +0.010643. Most of the gain is the all-pairs training (arm C, +0.008352). Development 0.493472 / 0.719421, report only. January package rebuilt; R1 fallback identical. Audit 0 mismatches. [Report](../reports/exp046_final.md)
 
@@ -90,6 +91,7 @@ Default to a single resumable Kaggle run on the full authorized official trainin
 - **January inference (10–16 January 2027 UTC): use `notebooks/ST3_January_EXP051_Kaggle.ipynb` with four private datasets ([note](exp051_january.md)); rehearsal passed 2026-12-30.** If that notebook breaks, use the EXP-046 one, rehearsed 2026-12-26 (owner-reported): the owner attaches three private datasets to `notebooks/ST3_January_EXP046_Kaggle.ipynb`: `exp037_inputs`, `exp046_january.b64` (`c21ccbb5…`, default package name), and `january_inputs.zip` built on 10 January with `scripts/package_january_inputs.py`. Primary EXP-046 ABC on train+val, fallback R1 train-only. The notebook also writes `st3_fullgrid_predictions.csv` for ST2. If the rehearsal fails for the primary only, use the EXP-045 package. [Note](exp046_january.md) · [Runbook](exp045_evaluation.md)
 
 - **EXP-051 NE replaces EXP-046 ABC as the January primary: its package passed a rehearsal on 2026-12-30.** ABC, rehearsed on 2026-12-26, is the fallback. The only ST3 action left is the 10 January run. The next work is ST2.
+- **ST2 January inference (17–31 January 2027 UTC): ready, dry run passed on a fake test.** `notebooks/ST2_January.ipynb`, CPU. It needs the official `st2_test.csv` and `st3_fullgrid_predictions.csv` from the 10 January ST3 run; without the grid it writes the no-image fallback S3. [Runbook](st2_january.md)
 
 - **EXP-038 shared-basis recommendation — SUPERSEDED** by the closed cultural-deviation ensemble. [Superseded recommendation](../reports/exp038_design_recommendation.md)
 
