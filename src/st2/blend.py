@@ -124,6 +124,8 @@ def read_grid(path):
 
 def predict(test, model, ne, abc=None):
     """p_positive of the selected ST2-002 row for every row of ``test``."""
+    if model.get("D") is not None and abc is None:
+        raise core.InputError("The selected row also reads p_ABC, and the grid does not have it")
     row, observed, n, revealed, mean = core.tensors(test, ne)
     mean_abc = core.tensors(test, abc)[4] if model.get("D") is not None else None
     q = predict_arrays(model, observed, n, revealed, mean, mean_abc)
@@ -131,14 +133,14 @@ def predict(test, model, ne, abc=None):
     return test[core.KEYS].assign(p_positive=np.round(core.clip(cells), 6))
 
 
-def check_model(model, rehearsal):
+def refusal(model, rehearsal):
+    """Why this ST2-002 model may not write a submission, or an empty text."""
     if model.get("label") == RESEARCH and not rehearsal:
-        raise core.InputError("STOP: this ST2 model was fitted on research NE predictions (NOT_FOR_SUBMISSION). "
-                              "Build the notebook again after the clean refit.")
-    if model.get("label") not in (RESEARCH, "EVALUATION_DAY"):
-        raise core.InputError(f"STOP: unknown model label {model.get('label')}")
-    if model["languages"] != core.LANGUAGES:
-        raise core.InputError("The model holds other languages")
+        return ("The embedded ST2-002 model was fitted on research NE predictions (NOT_FOR_SUBMISSION), so no primary was "
+                "written. Do the clean refit and build the notebook again.")
+    if model.get("label") not in (RESEARCH, "EVALUATION_DAY") or model.get("languages") != core.LANGUAGES:
+        return "The embedded ST2-002 model has an unknown label or other languages, so no primary was written."
+    return ""
 
 
 NAMES = {"NE": "st2_primary_submission.zip", "ABC": "st2_fallback_ABC_submission.zip",
@@ -173,8 +175,10 @@ def january(test_csv, model, old_model, output, st3_csv=None, rehearsal=False, l
     if grid["NE"] is not None and grid["ABC"] is not None and np.array_equal(grid["NE"].p, grid["ABC"].p):
         receipt["warnings"].append("p_NE equals p_ABC on every row: NE did not run. The ABC file is the one to submit.")
         grid["NE"] = None
+    if grid["NE"] is not None and refusal(model, rehearsal):
+        receipt["warnings"].append(refusal(model, rehearsal))
+        grid["NE"] = None
     if grid["NE"] is not None:
-        check_model(model, rehearsal)
         frames["NE"] = predict(test, model, grid["NE"], grid["ABC"]), model["selected"]
     elif grid["ABC"] is not None and not receipt["warnings"]:
         receipt["warnings"].append("The grid has no p_NE: the ABC file is the one to submit.")

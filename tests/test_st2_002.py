@@ -290,6 +290,79 @@ def test_january_refuses_a_research_model_outside_a_rehearsal(data, revealed, mo
     official_input(data, revealed[0]).to_csv(tmp_path / "test.csv", index=False)
     grid_file(data, tmp_path / "grid.csv")
     run = lambda **k: blend.january(tmp_path / "test.csv", models["AB"], old_model, tmp_path / "o", tmp_path / "grid.csv", log=lambda *_: 0, **k)
-    with pytest.raises(core.InputError, match="NOT_FOR_SUBMISSION"):
-        run()
-    assert run(rehearsal=True)["submit"].startswith("NOTHING")
+    receipt = run()
+    assert receipt["submit"] == "st2_fallback_ABC_submission.zip" and "NOT_FOR_SUBMISSION" in receipt["warnings"][0]
+    assert not (tmp_path / "o/st2_primary_submission.zip").exists()
+    receipt = run(rehearsal=True)
+    assert receipt["submit"].startswith("NOTHING") and all(n.startswith("rehearsal_") for n in receipt["submissions"])
+    assert not (tmp_path / "o/st2_fallback_ABC_submission.zip").exists()
+
+
+# ---------------------------------------------------------------- clean refit
+
+def exported(folder, rehearsal=False, label="EVALUATION_DAY", left=0):
+    from hashlib import sha256
+    folder.mkdir()
+    digest = lambda name: sha256((folder / name).read_bytes()).hexdigest()
+    (folder / "external_model_after_filter.npz").write_bytes(b"model")
+    (folder / "evaluation_filter.json").write_text(json.dumps({
+        "rehearsal": rehearsal, "checked_again": {"left": left}, "competition_paintings_left": 0, "evaluation_paintings": 3,
+        "removed_external": {"kept": 9}}))
+    (folder / "exp051_receipt.json").write_text(json.dumps({
+        "rehearsal": rehearsal, "input_sha256": "x", "external_model": {
+            "label": label, "fitted_after_evaluation_filter": label == "EVALUATION_DAY",
+            "model_sha256": digest("external_model_after_filter.npz"), "filter_sha256": digest("evaluation_filter.json")}}))
+    return folder
+
+
+def test_clean_refit_guard(tmp_path):
+    refit = script("refit_st2_evaluation")
+    good = exported(tmp_path / "good")
+    assert refit.guard(good, False)["label"] == "EVALUATION_DAY"
+    trial = exported(tmp_path / "trial", rehearsal=True)
+    assert refit.guard(trial, True)["label"] == "NOT_FOR_SUBMISSION"
+    bad = {"rehearsal": trial, "label NOT_FOR_SUBMISSION": exported(tmp_path / "research", label="NOT_FOR_SUBMISSION"),
+           "left an evaluation": exported(tmp_path / "left", left=1)}
+    for name, missing in (("filter", "evaluation_filter.json"), ("model", "external_model_after_filter.npz")):
+        bad[f"{missing} is missing"] = exported(tmp_path / name)
+        (tmp_path / name / missing).unlink()
+    changed = exported(tmp_path / "changed")
+    (changed / "evaluation_filter.json").write_text((changed / "evaluation_filter.json").read_text() + " ")
+    bad["is not the one of this run"] = changed
+    for message, folder in bad.items():
+        with pytest.raises(SystemExit, match=message):
+            refit.guard(folder, False)
+    with pytest.raises(SystemExit, match="research external model"):
+        refit.guard(good, False, [refit.digest(good / refit.MODEL)])
+
+
+def test_refit_with_the_chosen_options_equals_the_study_fit(data, revealed):
+    full = np.ones(len(data.paintings), bool)
+    old = fit.fit_rows(data, full, revealed, blend.MAIN, TINY, SMALL_BASE, ["ABCD"])["ABCD"]
+    new = fit.refit(data, revealed, blend.MAIN, TINY, SMALL_BASE, {
+        "selected": "ABCD", "options": old["options"], "ridge": old["D"]["ridge"], "strength": old["D"]["strength"]})
+    assert new["kappa"] == old["kappa"] and np.allclose(new["sigma"], old["sigma"], atol=1e-9)
+    assert np.allclose(new["D"]["weights"], old["D"]["weights"], atol=1e-6)
+
+
+# ---------------------------------------------------------------- the notebook
+
+def test_notebook_is_built_from_the_current_sources():
+    notebook = (ROOT / "notebooks/ST2_January_002.ipynb").read_text(encoding="utf-8")
+    assert notebook == script("st2_002_build_notebook").build()
+    cells = json.loads(notebook)["cells"]
+    assert all(not c.get("outputs") for c in cells)
+    for cell in cells:
+        if cell["cell_type"] == "code":
+            compile("".join(cell["source"]), "cell", "exec")
+
+
+def test_only_a_clean_refit_may_drop_the_research_label():
+    trial = json.loads((ROOT / "configs/st2_002_model_NOT_FOR_SUBMISSION.json").read_text(encoding="utf-8"))
+    choice = json.loads((ROOT / "configs/st2_002_choice.json").read_text(encoding="utf-8"))
+    assert trial["label"] == "NOT_FOR_SUBMISSION" and blend.refusal(trial, False) and not blend.refusal(trial, True)
+    assert trial["options"] == choice["options"] and trial["D"]["strength"] == choice["strength"]
+    clean = ROOT / "configs/st2_002_january_model.json"
+    if clean.is_file():
+        model = json.loads(clean.read_text(encoding="utf-8"))
+        assert model["label"] == "EVALUATION_DAY" and model["options"] == choice["options"] and model["provenance"]

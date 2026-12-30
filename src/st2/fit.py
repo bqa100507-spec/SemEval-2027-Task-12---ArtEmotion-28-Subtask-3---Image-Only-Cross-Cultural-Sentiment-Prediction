@@ -414,3 +414,27 @@ def decide(report, config, wins):
     low = min(passing.values())
     near = [s for s in passing if passing[s] <= low + rule["tie_bits"]]
     return {"selected": min(near, key=lambda s: (len(s), "D" in s, s)), "checks": checks, "passing": sorted(passing)}
+
+
+# ---------------------------------------------------------------- January refit
+
+def refit(data, revealed, drop, config, base, choice):
+    """The selected row on all of ``data``. A, gamma, the reliabilities, the ridge and the strength stay as chosen on P2;
+    kappa, the covariances, the learner and the weights are fitted again."""
+    everything, o, row = np.ones(len(data.paintings), bool), choice["options"], choice["selected"]
+    if row == "S4N" and o != blend.CURRENT:
+        raise ValueError("S4N has the current options")
+    names = ("NE", "S3", "ABC") if "D" in row else ("NE",)
+    table = tables(data, everything, revealed, drop, [o], base["kappa_grid"], names)
+    chosen = {m: best(table, m, 1, base["kappa_grid"]) for m in names}
+    sigma = {m: covariance(parts_of(data, everything, m, o), chosen[m][2]).round(10).tolist() for m in names}
+    out = {"selected": row, "languages": LANGUAGES, "options": o, "mean": "NE", "kappa": chosen["NE"][2],
+           "cv": chosen["NE"][0], "paintings": len(data.paintings), "sigma": sigma["NE"], "D": None}
+    if "D" in row:
+        rule = config["arms"]["D"] | {"ridge_grid": [choice["ridge"]], "strengths": [choice["strength"]]}
+        part = fit_ensemble(data, everything, revealed, drop, o, {m: chosen[m][2] for m in names}, rule,
+                            lambda mask: fit_multi(data, mask))
+        part |= {m: {"kappa": chosen[m][2], "sigma": sigma[m]} for m in ("S3", "ABC")}
+        part["S3"]["prior"] = study.language_prior(data, everything).tolist()
+        out["D"] = part
+    return out
