@@ -139,4 +139,4 @@ Two private Modal jobs on `canhan`: the caption export (CPU) and the embedding o
 
 No January package was built, as the rule asks. The owner runs `notebooks/ST3_January_EXP051_Kaggle.ipynb` on 10 January. No successor is designed.
 
-Branch `codex/exp052-external-features`, draft PR PRLINK, not merged.
+Branch `codex/exp052-external-features`, [draft PR 64](https://github.com/bqa100507-spec/SemEval-2027-Task-12---ArtEmotion-28-Subtask-3---Image-Only-Cross-Cultural-Sentiment-Prediction/pull/64), not merged.
