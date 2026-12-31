@@ -208,12 +208,18 @@ def run(a, audit):
     frames = {n: table_of(k / f) for n, f in (("FRT", "rehearsal_st3_primary_FRT_submission.zip" if receipt["rehearsal"] else "st3_primary_FRT_submission.zip"),
               ("NE", ("rehearsal_" if receipt["rehearsal"] else "") + "st3_primary_NE_submission.zip"), ("ABC", "st3_fallback_ABC_submission.zip"))}
     grid = pd.read_csv(k / "st3_fullgrid_predictions.csv", dtype={c: str for c in KEYS}, keep_default_na=False)
+    official = set(grid.language)
+    votes = pd.read_csv(io.BytesIO(unpacked(folder53 / "exp053_january.b64")[1].read("trainval_votes.csv")), keep_default_na=False)
+    enough = votes[votes.drop(columns=KEYS).sum(axis=1).ge(5)]
+    audit.require("grid: the languages with a pair of five or more votes", official == set(enough.language), len(official))
     for name, frame in frames.items():
         frame = frame.sort_values(KEYS, ignore_index=True)
         same = frame.merge(grid, on=KEYS, how="left", validate="one_to_one")
+        outside = ~same.language.isin(official)  # decoy pairs of the rehearsal: the grid holds the 25 trained languages
         audit.require(f"{name}: one valid value per requested pair, equal to the grid", frame[KEYS].equals(test_rows)
                       and frame.p_positive.between(0, 1, inclusive="neither").all()
-                      and np.array_equal(same.p_positive, same[f"p_{name}"]), len(frame))
+                      and same[f"p_{name}"].isna().equals(outside)
+                      and np.array_equal(same.p_positive[~outside], same[f"p_{name}"][~outside]), [len(frame), int(outside.sum())])
     audit.require("grid: p_primary is NE, p_fallback is ABC, complete", grid.p_primary.equals(grid.p_NE) and grid.p_fallback.equals(grid.p_ABC)
                   and len(grid) == 25 * pairs.painting.nunique() and not grid.duplicated(KEYS).any() and not grid.isna().any().any(), len(grid))
     audit.require("receipt hashes of the three ZIPs", all(sha(k / f["file"]) == f["sha256"] for f in receipt["archives"].values())
