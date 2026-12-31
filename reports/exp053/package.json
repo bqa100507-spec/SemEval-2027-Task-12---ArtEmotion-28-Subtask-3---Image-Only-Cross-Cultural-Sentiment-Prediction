@@ -1,0 +1,15 @@
+{
+  "zip_sha256": "e59bf13988edaea0ad7e9364d1d5fc20e28f64fe48b22aecbb57870e49118b37",
+  "b64_sha256": "75da9ea155c01aac9213f39204d2bbf2a5ec8b2c3224c7193987b94feeadd5b5",
+  "zip_bytes": 1038018,
+  "source": "5bd2218d7761dda6d1aaa5bb2a534bf5af03dda2",
+  "package_json_sha256": "24bbae73e876f5dea2ea7fedb7a11aca3d054f726e29a3bf80e17794a8a45829",
+  "members": 142,
+  "data_files": {
+    "exp053_captions.npy": "f0a3777b2b84d017cbfcefb3792fab36ad71f19898b08621a24d806f0dbe06db",
+    "exp053_captions.csv": "53a8b1881efae686157e96c672ceed22d44178d434e1810f50d7cff1d77d7fcd",
+    "exp053_looks.npz": "959707333a9ce37e6944ea370c13c27fce241e8ac84c2f7de56c304927d78d63"
+  },
+  "ne_zip_sha256": "b0f39171f068600df42b18221fe68642b49962aa6725376800d77201399d1dca",
+  "abc_zip_sha256": "c21ccbb59395f178f2f48942b2534013214203140bfedadca0beaf7bd9400733"
+}

@@ -1,0 +1,35 @@
+{
+ "checks": {
+  "notebook_runs": true,
+  "same_zip_bytes": true,
+  "primary_named": true,
+  "grid_of_the_run": true
+ },
+ "zips": {
+  "rehearsal_st2_primary_submission.zip": {
+   "system": "ABD",
+   "st3": "NE",
+   "sha256": "9a355cc1172e4e80ced6b582bd78fc6810795e90979d2aa60f934b1095f26666"
+  },
+  "rehearsal_st2_fallback_ABC_submission.zip": {
+   "system": "ST2-001 S4",
+   "st3": "ABC",
+   "sha256": "fd554c6e8c222cc698de5a9c2518adc062de3e302a67f2311feb17acd6c7847f"
+  },
+  "rehearsal_st2_fallback_noimage_submission.zip": {
+   "system": "ST2-001 S3",
+   "st3": null,
+   "sha256": "67a28e7b72092b532d0d1c0ce93141e4a0d7589d04e9f332f2e9724d401d6132"
+  }
+ },
+ "guard": {
+  "label": "NOT_FOR_SUBMISSION",
+  "rehearsal": true,
+  "input_sha256": "43f3fa537cb27dbcf64c732dc9f06a05d994970c27ea12d88aef12b5472c5a9a",
+  "external_model_sha256": "4d43c1badabd73efa06a5b0de359989ef03d5950f8bf4d22b0b0ecd5595e99c3",
+  "filter_sha256": "c58689dbdee164a0b1414b5f566877031561165a2aa4cfc16a6acb02838d4955",
+  "evaluation_paintings": 285,
+  "external_kept": 66235
+ },
+ "state": "PASS"
+}

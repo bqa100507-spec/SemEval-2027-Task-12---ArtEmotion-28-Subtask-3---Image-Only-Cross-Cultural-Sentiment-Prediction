@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "stage": "development",
+  "checks": {
+    "pairs": 849,
+    "development": {
+      "FRT": {
+        "full": {
+          "cultural_contrast": 0.5071108167305904,
+          "log_loss": 0.7120541639088436
+        },
+        "evaluation_like": {
+          "cultural_contrast": 0.49559473910380414,
+          "log_loss": 0.7310101953032367
+        }
+      }
+    },
+    "contrast": 0.5071108167305904,
+    "difference": -0.0029651832694095326
+  },
+  "choices": {
+    "VL": {
+      "phi": 0.5,
+      "psi": "text@0.5"
+    },
+    "clip": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    },
+    "siglip2": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    },
+    "clip_large": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    }
+  },
+  "stage_seconds": {
+    "verify": 2.0461831092834473,
+    "filter": 9.238799571990967,
+    "psi_fit": 1.6596722602844238,
+    "wait_for_looks": 4.0531158447265625e-06,
+    "phi_choice": 397.13597202301025,
+    "psi_choice": 566.9555156230927,
+    "heads": 99.79762673377991,
+    "frt_total": 1077.9645366668701
+  },
+  "fullgrid": {
+    "state": "COMPLETE",
+    "file": "st3_fullgrid_predictions.csv",
+    "sha256": "e313a8ef5231f5e0bebec4575815e0018ba9fa062733866f3a9914b289239b5f",
+    "rows": 7125,
+    "official_rows": 1462,
+    "columns": [
+      "painting",
+      "language",
+      "p_primary",
+      "p_fallback",
+      "p_NE",
+      "p_ABC",
+      "p_FRT"
+    ],
+    "max_abs_difference_c6_grid_pass": 0.11224100000000004,
+    "note": "for ST2; p_primary is NE, p_fallback is ABC; never a submission"
+  },
+  "seconds": 2.709402084350586
+}

@@ -1,0 +1,100 @@
+{
+ "verdict": "PASS",
+ "checks": {
+  "no kept external painting has a test name": {
+   "passed": true,
+   "value": 66235
+  },
+  "no kept external painting is within 0.85 of a test picture": {
+   "passed": true,
+   "value": 0.8499987668868391
+  },
+  "psi was fitted on the kept number of paintings": {
+   "passed": true
+  },
+  "labels": {
+   "passed": true
+  },
+  "psi-text is centred on the kept paintings and not on all": {
+   "passed": true,
+   "value": [
+    1.8726370696931e-17,
+    0.002492634028641473
+   ]
+  },
+  "psi-mlp is centred on the kept paintings and not on all": {
+   "passed": true,
+   "value": [
+    4.919242790890621e-10,
+    0.03451834738950077
+   ]
+  },
+  "phi is centred on the kept paintings and not on all": {
+   "passed": true,
+   "value": [
+    2.1316282072803006e-14,
+    0.022850659674902074
+   ]
+  },
+  "psi-text (English) fitted again on the kept captions": {
+   "passed": true,
+   "value": [
+    6.9111383282915995e-15,
+    0.5330462271967691
+   ]
+  },
+  "grid: the languages with a pair of five or more votes": {
+   "passed": true,
+   "value": 25
+  },
+  "FRT: one valid value per requested pair, equal to the grid": {
+   "passed": true,
+   "value": [
+    1488,
+    26
+   ]
+  },
+  "NE: one valid value per requested pair, equal to the grid": {
+   "passed": true,
+   "value": [
+    1488,
+    26
+   ]
+  },
+  "ABC: one valid value per requested pair, equal to the grid": {
+   "passed": true,
+   "value": [
+    1488,
+    26
+   ]
+  },
+  "grid: p_primary is NE, p_fallback is ABC, complete": {
+   "passed": true,
+   "value": 7125
+  },
+  "receipt hashes of the three ZIPs": {
+   "passed": true
+  },
+  "seven-look features belong to the test pictures": {
+   "passed": true,
+   "value": 0.9639401796822724
+  },
+  "live gates": {
+   "passed": true,
+   "value": {
+    "train_look1": {
+     "pictures": 16,
+     "max_abs_difference": 0.0
+    },
+    "train_mean": {
+     "pictures": 16,
+     "max_abs_difference": 0.0
+    },
+    "test_look1": {
+     "pictures": 285,
+     "max_abs_difference": 0.0
+    }
+   }
+  }
+ }
+}

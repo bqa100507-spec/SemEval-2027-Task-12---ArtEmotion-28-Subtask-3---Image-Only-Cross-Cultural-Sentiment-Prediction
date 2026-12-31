@@ -1,0 +1,106 @@
+{
+  "FRT against the Linux reference": {
+    "pairs": 849,
+    "max_abs_difference": 0.006388999999999978,
+    "passed": true
+  },
+  "NE against the Linux reference": {
+    "pairs": 849,
+    "max_abs_difference": 0.003126999999999991,
+    "passed": true
+  },
+  "ABC against the Linux reference": {
+    "pairs": 849,
+    "max_abs_difference": 0.0028770000000000184,
+    "passed": true
+  },
+  "FRT again on Linux": {
+    "pairs": 1488,
+    "rows_differing": 511,
+    "max_abs_difference": 3.000000000086267e-06,
+    "mean_abs_difference": 3.897849462370702e-07,
+    "passed": true
+  },
+  "Development Contrast": {
+    "value": 0.5071108167305904,
+    "difference": -0.0029651832694095326,
+    "passed": true
+  },
+  "filter": {
+    "kinds": {
+      "renamed": {
+        "by_name": 0,
+        "by_image": 70,
+        "of": 70
+      },
+      "renamed_reencoded": {
+        "by_name": 0,
+        "by_image": 60,
+        "of": 60
+      },
+      "same_name": {
+        "by_name": 70,
+        "by_image": 70,
+        "of": 70
+      }
+    },
+    "missed": [],
+    "not_removed": [],
+    "removed_in_total": 3279,
+    "lowest_cosine_of_a_copy": 0.8712603,
+    "passed": true
+  },
+  "grid": {
+    "rows": 7125,
+    "columns": [
+      "painting",
+      "language",
+      "p_primary",
+      "p_fallback",
+      "p_NE",
+      "p_ABC",
+      "p_FRT"
+    ],
+    "passed": true
+  },
+  "time": {
+    "hours": 4.1213,
+    "frt_seconds": {
+      "verify": 13.71290373802185,
+      "filter": 16.607815504074097,
+      "psi_fit": 499.5693612098694,
+      "wait_for_looks": 528.544201374054,
+      "phi_choice": 2326.5007236003876,
+      "psi_choice": 3323.9631345272064,
+      "heads": 551.5914485454559,
+      "frt_total": 7263.549091100693
+    },
+    "passed": true
+  },
+  "labels": {
+    "passed": true
+  },
+  "verdict": "REHEARSAL_PASS",
+  "report_only": {
+    "psi refitted on Linux": {
+      "pairs": 1488,
+      "rows_differing": 493,
+      "max_abs_difference": 3.0000000000030003e-06,
+      "mean_abs_difference": 3.7231182795805174e-07
+    },
+    "gates": {
+      "train_look1": {
+        "pictures": 16,
+        "max_abs_difference": 0.0
+      },
+      "train_mean": {
+        "pictures": 16,
+        "max_abs_difference": 0.0
+      },
+      "test_look1": {
+        "pictures": 285,
+        "max_abs_difference": 0.0
+      }
+    }
+  }
+}
