@@ -66,3 +66,5 @@ Free Kaggle GPU time only. No Modal use.
 ## Next
 
 Follow the [runbook](../docs/exp053_january.md) on 10 January. The owner uploads by hand. No successor is designed.
+
+Branch `codex/exp053-frt-january`, [draft PR 65](https://github.com/bqa100507-spec/SemEval-2027-Task-12---ArtEmotion-28-Subtask-3---Image-Only-Cross-Cultural-Sentiment-Prediction/pull/65), not merged.
