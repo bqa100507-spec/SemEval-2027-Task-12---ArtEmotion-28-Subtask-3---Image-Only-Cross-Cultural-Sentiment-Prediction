@@ -1,6 +1,6 @@
 # January note for the owner (EXP-051 NE package)
 
-**Status: `REHEARSAL_PASS` on 30 December 2026 (run 2). Use this package on 10 January: primary NE, fallback EXP-046 ABC.** Run 1 failed on the filter; both runs are in the "Rehearsal" section. If this notebook itself breaks on the day, use `ST3_January_EXP046_Kaggle.ipynb` and [its note](exp046_january.md).
+**Status: `REHEARSAL_PASS` on 30 December 2026 (run 2). Since 31 December 2026 it is the fallback: run `ST3_January_EXP053_Kaggle.ipynb` first ([note](exp053_january.md)), and this package (NE, then ABC) only if that notebook breaks.** Run 1 failed on the filter; both runs are in the "Rehearsal" section. If this notebook itself breaks on the day, use `ST3_January_EXP046_Kaggle.ipynb` and [its note](exp046_january.md).
 
 ## 10 January
 

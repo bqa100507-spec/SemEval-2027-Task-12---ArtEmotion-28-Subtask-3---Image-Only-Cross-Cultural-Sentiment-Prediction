@@ -1,0 +1,66 @@
+{
+ "verdict": "PASS",
+ "checks": {
+  "package hash in receipt and notebook": {
+   "passed": true,
+   "value": "e59bf13988edaea0ad7e9364d1d5fc20e28f64fe48b22aecbb57870e49118b37"
+  },
+  "members are the listed ones": {
+   "passed": true,
+   "value": 141
+  },
+  "besides code and config only the training votes": {
+   "passed": true,
+   "value": [
+    "trainonly_votes.csv",
+    "trainval_votes.csv"
+   ]
+  },
+  "code and JSON config only in the runtime": {
+   "passed": true
+  },
+  "no large JSON that could hold fitted numbers": {
+   "passed": true,
+   "value": []
+  },
+  "runtime equals Git at the package revision": {
+   "passed": true
+  },
+  "dataset folder holds nothing else": {
+   "passed": true
+  },
+  "frozen: exp046/handoff/exp046_january.b64": {
+   "passed": true
+  },
+  "frozen: exp051/january/exp051_january/exp051_january.b64": {
+   "passed": true
+  },
+  "looks file: keys and unit rows only": {
+   "passed": true
+  },
+  "looks belong to the 1,656 train and validation pictures": {
+   "passed": true
+  },
+  "seven-look feature from the raw looks": {
+   "passed": true,
+   "value": 3.725060593318119e-09
+  },
+  "one caption row per external painting and language": {
+   "passed": true
+  },
+  "caption counts": {
+   "passed": true,
+   "value": 1062329
+  },
+  "no caption row for a missing language": {
+   "passed": true
+  },
+  "caption means of 400 paintings": {
+   "passed": true,
+   "value": 7.268859125719729e-09
+  },
+  "training votes are those of the EXP-051 package": {
+   "passed": true
+  }
+ }
+}

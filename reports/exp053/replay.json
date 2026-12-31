@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "stage": "replay",
+  "checks": {
+    "NE": {
+      "pairs": 849,
+      "rows_differing": 0,
+      "max_abs_difference": 0.0,
+      "mean_abs_difference": 0.0
+    },
+    "FRT": {
+      "pairs": 849,
+      "rows_differing": 0,
+      "max_abs_difference": 0.0,
+      "mean_abs_difference": 0.0
+    }
+  },
+  "choices": {
+    "VL": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    },
+    "clip": {
+      "phi": 0.5,
+      "psi": "both@1"
+    },
+    "siglip2": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    },
+    "clip_large": {
+      "phi": 0.5,
+      "psi": "both@0.5"
+    }
+  },
+  "stage_seconds": {
+    "verify": 2.681365966796875,
+    "filter": 4.338983774185181,
+    "psi_fit": 2.167656183242798,
+    "wait_for_looks": 4.0531158447265625e-06,
+    "phi_choice": 432.67556142807007,
+    "psi_choice": 656.6910176277161,
+    "heads": 106.87844252586365,
+    "frt_total": 1206.6174323558807
+  },
+  "fullgrid": {
+    "state": "COMPLETE",
+    "file": "st3_fullgrid_predictions.csv",
+    "sha256": "3b9e488d550cc35c66dc65b7e2e6597f2f68e778291a8ff8cee2c37ddf8d036d",
+    "rows": 1870,
+    "official_rows": 849,
+    "columns": [
+      "painting",
+      "language",
+      "p_primary",
+      "p_fallback",
+      "p_NE",
+      "p_ABC",
+      "p_FRT"
+    ],
+    "max_abs_difference_c6_grid_pass": 0.0,
+    "note": "for ST2; p_primary is NE, p_fallback is ABC; never a submission"
+  },
+  "seconds": 1213.9749693870544
+}

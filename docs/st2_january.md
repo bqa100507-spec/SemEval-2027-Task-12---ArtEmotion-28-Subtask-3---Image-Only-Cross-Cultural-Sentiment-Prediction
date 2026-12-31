@@ -6,7 +6,7 @@ The notebook in Git still holds a research model labelled `NOT_FOR_SUBMISSION`. 
 
 ## 10 January: the ST3 run
 
-1. Run the EXP-051 notebook as in [its note](exp051_january.md).
+1. Run the EXP-053 notebook as in [its note](exp053_january.md). It also writes the four NE files below. If it breaks, run the EXP-051 notebook ([note](exp051_january.md)); the steps here are the same.
 2. Download its **whole output** into one new folder on this computer. The refit needs four files from the top level of that output:
 
    | File | Use |
@@ -14,7 +14,7 @@ The notebook in Git still holds a research model labelled `NOT_FOR_SUBMISSION`. 
    | `external_model_after_filter.npz` | the external model fitted after the evaluation paintings were removed |
    | `evaluation_filter.json` | proof of the filter |
    | `exp051_receipt.json` | label `EVALUATION_DAY` and the hashes of the two files above |
-   | `st3_fullgrid_predictions.csv` | the grid with `p_NE` and `p_ABC`, for 17 January |
+   | `st3_fullgrid_predictions.csv` | the grid with `p_NE` and `p_ABC`, for 17 January. ST2 does not read `p_FRT` |
 
    `exp046/st3_fullgrid_predictions.csv` has the same name but no `p_NE`. Do not use it for ST2.
 3. If NE failed, the first file is missing. Skip the refit. On 17 January the notebook names the ABC file by itself.
