@@ -82,6 +82,16 @@ def child(plan_file, arguments):
     program.main()
 
 
+def deploy_ne(args, ne_args, package51, abc_package, inference, archive, population):
+    if not args.ne_out:
+        return w51.deploy(ne_args, package51, abc_package, inference, archive, population, "ne")
+    out = shutil.copytree(args.ne_out, args.work / "ne_out")
+    for name in ("exp053_status.json", "exp053_receipt.json", "psi_model_after_filter.npz", "exp053_test_looks.npz"):
+        (out / name).unlink(missing_ok=True)
+    return out, submission.validate_archive(out / "rehearsal_st3_primary_NE_submission.zip",
+                                            pd.read_csv(inference / "st3_test.csv", dtype=str, keep_default_na=False))
+
+
 def deploy_frt(args, package, abc_package, inference, images, out, population, plan, name, grid=True):
     path = args.work / f"{name}_plan.json"
     write(path, plan)
@@ -152,11 +162,13 @@ def main():
     p.add_argument("--rehearsal", type=Path, help="reference: the rehearsal folder")
     p.add_argument("--c6-trainval", type=Path)
     p.add_argument("--kaggle", type=Path, help="the downloaded Kaggle output")
+    p.add_argument("--ne-out", type=Path, help="reuse the NE output of an earlier run of the same stage")
     p.add_argument("--workers", type=int, default=3)
     args = p.parse_args()
     tick = time.time()
     args.work.mkdir(parents=True)
     package = w51.unpack(args.package, args.work / "package")
+    (package / "export_manifest.json").unlink()  # the notebook reads it from the archive and never extracts it
     package51, abc_package = w51.unpack(args.package51, args.work / "package51"), w51.unpack(args.exp046, args.work / "abc_package")
     fitted = args.exp051_run / "external_full/model_NOT_FOR_SUBMISSION.npz" if args.stage == "replay" else args.kaggle / "external_model_after_filter.npz"
     ne_args = argparse.Namespace(work=args.work, package=args.package51, fitted=fitted, phi=args.exp051_run if args.stage == "replay" else None)
@@ -179,7 +191,7 @@ def main():
         abc = inputs[KEYS].merge(old[[*KEYS, "ABC"]], on=KEYS, validate="one_to_one").rename(columns={"ABC": "p_positive"})
         archive = w51.inference_folder(inference, inputs, {n: sealed[n] for n in names}, c6, abc)
         alias = {p: p for p in inputs.painting.unique()}
-        out, ne = w51.deploy(ne_args, package51, abc_package, inference, archive, "trainonly", "ne")
+        out, ne = deploy_ne(args, ne_args, package51, abc_package, inference, archive, "trainonly")
         checks["NE"] = largest(ne, pick("NE"))
     elif args.stage == "reference":
         alias = read(args.rehearsal / "rehearsal.json")["names"]
@@ -199,7 +211,7 @@ def main():
         old["painting"] = old.painting.map(alias)
         abc = inputs[KEYS].merge(old, on=KEYS, how="left").fillna({"p_primary": .5}).rename(columns={"p_primary": "p_positive"})
         archive = w51.inference_folder(inference, inputs, features, c6, abc)
-        out, ne = w51.deploy(ne_args, package51, abc_package, inference, archive, "trainval", "ne")
+        out, ne = deploy_ne(args, ne_args, package51, abc_package, inference, archive, "trainval")
     else:
         shutil.copytree(args.kaggle / "audit", inference)
         inputs = pd.read_csv(inference / "st3_test.csv", dtype=str, keep_default_na=False)
@@ -232,7 +244,7 @@ def main():
         shutil.copyfile(inference / "C6_trainonly.csv", inference / "C6_trainval.csv")
         receipt = read(inference / "inference_receipt.json")
         shutil.copyfile(args.kaggle / "exp046/st3_fullgrid_predictions.csv", inference / "grid.csv")
-        out, _ = w51.deploy(ne_args, package51, abc_package, inference, args.kaggle / "exp046" / receipt["primary"], "trainonly", "ne")
+        out, _ = deploy_ne(args, ne_args, package51, abc_package, inference, args.kaggle / "exp046" / receipt["primary"], "trainonly")
     elif args.stage in ("rerun", "refit"):
         out.mkdir()
         for name in NE_OUTPUT:
