@@ -52,7 +52,8 @@ def check(args):
     files = {"FRT": f"rehearsal_{cfg['primary']}", "NE": f"rehearsal_{cfg['fallbacks'][0]}", "ABC": cfg["fallbacks"][1]}
     rows = {k: submission.validate_archive(folder / f, pairs) for k, f in files.items()}
     reference = pd.read_csv(args.reference, dtype={k: str for k in KEYS})
-    reference["painting"] = reference.painting.map(names)
+    if not set(reference.painting) <= set(names.values()):  # check_exp053 writes the rehearsal names
+        raise ValueError("The reference must use the painting names of the rehearsal")
     out = {}
     for name, mine in rows.items():
         count, gap = r51.largest(mine, reference[KEYS].assign(p_positive=reference[f"p_{name}"]))

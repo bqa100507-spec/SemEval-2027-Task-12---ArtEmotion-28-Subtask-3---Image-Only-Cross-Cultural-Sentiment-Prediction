@@ -93,6 +93,12 @@ def deploy_ne(args, ne_args, package51, abc_package, inference, archive, populat
 
 
 def deploy_frt(args, package, abc_package, inference, images, out, population, plan, name, grid=True):
+    if args.frt_out:
+        inputs = pd.read_csv(inference / "st3_test.csv", dtype=str, keep_default_na=False)
+        for file in args.frt_out.glob("*"):
+            if file.is_file():
+                shutil.copy2(file, out / file.name)
+        return submission.validate_archive(out / "rehearsal_st3_primary_FRT_submission.zip", inputs), read(out / "exp053_receipt.json")
     path = args.work / f"{name}_plan.json"
     write(path, plan)
     command = [sys.executable, "-u", str(Path(__file__).resolve()), "--child", str(path),
@@ -163,6 +169,7 @@ def main():
     p.add_argument("--c6-trainval", type=Path)
     p.add_argument("--kaggle", type=Path, help="the downloaded Kaggle output")
     p.add_argument("--ne-out", type=Path, help="reuse the NE output of an earlier run of the same stage")
+    p.add_argument("--frt-out", type=Path, help="development: score the FRT output of an earlier run, no new fit")
     p.add_argument("--workers", type=int, default=3)
     args = p.parse_args()
     tick = time.time()
@@ -274,7 +281,8 @@ def main():
         ctx = w51.r46.context(args.base, args.overlay, args.work / "ctx")
         back = {v: k for k, v in read(args.rehearsal / "rehearsal.json")["names"].items()}
         gold = w51.r45.dev_gold(ctx)
-        mine = frt.assign(painting=frt.painting.map(back)).merge(gold[KEYS], on=KEYS, validate="one_to_one")[submission.COLUMNS]
+        mine = frt[frt.painting.isin(back)]  # without the external paintings of the rehearsal
+        mine = mine.assign(painting=mine.painting.map(back)).merge(gold[KEYS], on=KEYS, validate="one_to_one")[submission.COLUMNS]
         scores = w51.r46.science.development_scores(gold, {"FRT": mine}, ctx.config["test_like_excluded"])
         value = scores["FRT"]["full"]["cultural_contrast"]
         checks = {"pairs": len(mine), "development": scores, "contrast": value,
