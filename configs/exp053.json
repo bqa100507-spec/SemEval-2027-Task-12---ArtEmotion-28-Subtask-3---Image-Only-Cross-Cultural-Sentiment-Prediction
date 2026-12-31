@@ -1,0 +1,54 @@
+{
+ "experiment": "EXP-053",
+ "title": "January package with EXP-052 FRT as the ST3 primary, NE and ABC as fallbacks",
+ "owner_decision": "2026-12-31: owner override made after the scores were seen. EXP-052 stays NO_CHANGE: FRT failed its frozen rule (filtered lower bound -0.000434, 3/5 folds) and is the best of seven rows on a reused P2. Reason given: the expected gain is positive, and NE and ABC stay available",
+ "parent": "EXP-052 closure ea44ff3",
+ "row": "FRT",
+ "recipe": "configs/exp052.json, fitted on train + val as NE is; no new variant, weight or grid; C6 stays raw at weight 0.2",
+ "primary": "st3_primary_FRT_submission.zip",
+ "fallbacks": ["st3_primary_NE_submission.zip", "st3_fallback_ABC_submission.zip"],
+ "fullgrid": "st3_fullgrid_predictions.csv",
+ "grid_columns": "p_primary = p_NE and p_fallback = p_ABC as before (ST2 keeps NE), plus p_FRT",
+ "workers": 2,
+ "external_threads": 4,
+ "maximum_hours": 6,
+ "gate": {
+  "pictures": 16,
+  "tolerance": 0.001,
+  "note": "the first 16 train and validation pictures of the sealed order are embedded live in all seven looks: look 1 against the sealed V2, the mean of the seven against the sealed seven-look feature. Look 1 of every test picture is compared with the V2 feature of the ABC run"
+ },
+ "crop_share": 0.8,
+ "inputs": {
+  "looks_sha256": "489556f8371a02f62bf4ec30379f2a8bda760a2c22c2c8fe083f577edffb0e39",
+  "v2_features_sha256": "5dddf2dfb071c7ddea640e29125756b7680753402a0a14a132791b1e2de5185a",
+  "caption_values_sha256": "4288023decec239f56e902d2eea45e0be92c1892873731425d73134714226397",
+  "caption_index_sha256": "e2ef6fec0201ac0c6b5a232a70c03bc1b9e191c858baaf02c62b379e0173776c"
+ },
+ "evaluation_filter_rule": {
+  "field": "found_by_name and found_by_image_at_the_earlier_limit of evaluation_filter.json; NE and FRT both need it",
+  "submit_at_least": 180,
+  "ask_the_owner_from": 160,
+  "of": 242
+ },
+ "rehearsal": {
+  "seed": 205301,
+  "run": 1,
+  "not_from": "the 200 paintings of either EXP-051 rehearsal, nor its first pick",
+  "external_paintings": 200,
+  "kinds": {
+   "same_name": 70,
+   "renamed": 70,
+   "renamed_reencoded": 60
+  },
+  "pass": {
+   "every external painting found": 200,
+   "reference_max_abs_difference": 0.01,
+   "replay_max_abs_difference": 0.0001,
+   "development_contrast": 0.510076,
+   "development_contrast_tolerance": 0.01,
+   "maximum_hours": 6
+  },
+  "deadline": "2027-01-08; one repair and one repeat up to 2027-01-09, otherwise the primary is NE with the EXP-051 notebook",
+  "note": "Limits fixed by the owner on 2026-12-31, before any Kaggle run. The references use the external models that the Kaggle run fitted (phi and psi), as in EXP-051. The January system is fitted on train + val, so its Development Contrast is in-sample; the Development check therefore runs the packaged program on Linux with the train-only population, the external models of the Kaggle run and the Development features of the Kaggle run. How far predictions move with a psi refitted on Linux is reported without a limit"
+ }
+}
